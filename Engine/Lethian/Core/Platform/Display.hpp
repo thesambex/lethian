@@ -1,0 +1,49 @@
+#pragma once
+
+#include "../CoreApi.hpp"
+
+namespace leth
+{
+	enum class NativeWindowType
+	{
+		Win32,
+		Android
+	};
+
+	struct LETH_CORE_API NativeWindowHandle
+	{
+		NativeWindowType type;
+		void *window = nullptr;
+		void *extras = nullptr;
+	};
+
+	class ADisplay
+	{
+	public:
+		virtual ~ADisplay() = default;
+
+		[[nodiscard]] virtual bool Initialize() = 0;
+		[[nodiscard]] virtual bool PoolEvents() = 0;
+		[[nodiscard]] virtual int GetExitCode() const = 0;
+
+		[[nodiscard]] const int &GetWidth() const
+		{
+			return width;
+		}
+
+		[[nodiscard]] const int &GetHeight() const
+		{
+			return height;
+		}
+
+		[[nodiscard]] const NativeWindowHandle &GetHandle() const
+		{
+			return handle;
+		}
+
+	protected:
+		int width = 0, height = 0;
+
+		NativeWindowHandle handle{};
+	};
+} // namespace leth

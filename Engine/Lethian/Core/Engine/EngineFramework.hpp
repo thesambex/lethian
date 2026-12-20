@@ -1,0 +1,56 @@
+#pragma once
+
+#include <string>
+#include <memory>
+
+#include "../CoreApi.hpp"
+
+namespace leth
+{
+	struct GameMeta
+	{
+		int majorVersion;
+		int minorVersion;
+		int versionPatch;
+		std::string_view name;
+	};
+
+	class LETH_CORE_API GameMetaCtx
+	{
+	public:
+		GameMetaCtx() = default;
+		GameMetaCtx(const GameMetaCtx &) = delete;
+		GameMetaCtx &operator=(const GameMetaCtx &) = delete;
+		GameMetaCtx(GameMetaCtx &&) = delete;
+		GameMetaCtx &operator=(GameMetaCtx &&) = delete;
+
+		[[nodiscard]] static GameMetaCtx &Get()
+		{
+			static GameMetaCtx ctx;
+			return ctx;
+		}
+
+		GameMeta meta{};
+	};
+
+	class LETH_CORE_API AEngineFramework
+	{
+	public:
+		AEngineFramework(const GameMeta &meta);
+		virtual ~AEngineFramework() = default;
+
+		[[nodiscard]] bool Initialize();
+		[[nodiscard]] int Run();
+
+	protected:
+		virtual void OnStart() = 0;
+		virtual void OnShutdown() = 0;
+		virtual void OnUpdate() = 0;
+
+	protected:
+		std::unique_ptr<class ADisplay> display;
+
+	private:
+		bool m_IsInitialized = false, m_IsRunning = false;
+	};
+} // namespace leth
