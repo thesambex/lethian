@@ -20,6 +20,7 @@ namespace leth
 		VirtualFileSystem &operator=(const VirtualFileSystem &) = delete;
 
 		bool Mount(std::unique_ptr<IFileSource> source);
+		void UnmountAll();
 
 		[[nodiscard]] bool Exists(std::string_view path) const;
 		[[nodiscard]] std::optional<FileData> Read(std::string_view path) const;

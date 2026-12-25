@@ -16,6 +16,12 @@ namespace leth
 	class ADisplay;
 	class VirtualFileSystem;
 
+	enum class VkRHIMode
+	{
+		Game,
+		Editor
+	};
+
 #if ENV_EDITOR
 	struct VkEditorContext
 	{
@@ -32,7 +38,7 @@ namespace leth
 	class LETH_VULKAN_API VkRHIDriver : public ARHIDriver
 	{
 	public:
-		VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs);
+		VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs, VkRHIMode mode);
 		~VkRHIDriver();
 
 		bool Initialize() override;
@@ -40,7 +46,8 @@ namespace leth
 
 		Vector2 GetRenderSize() const override;
 
-		TextureHandle CreateTexture(const Image &image) override;
+		using ARHIDriver::CreateTexture;
+		TextureHandle CreateTexture(const TextureData &texture) override;
 		void DestroyTexture(TextureHandle texture) override;
 
 		void SubmitSprites(const Camera2D &camera, std::span<const SpriteInstance> sprites,
@@ -52,6 +59,9 @@ namespace leth
 		[[nodiscard]] VkEditorContext GetEditorContext() const;
 		[[nodiscard]] bool ResizeViewport(std::uint32_t width, std::uint32_t height);
 		[[nodiscard]] VkImageView GetViewportImageView() const;
+		[[nodiscard]] VkImageView GetTextureView(TextureHandle texture) const;
+
+		bool ReloadShaders();
 
 		void SetOverlayCallback(OverlayCallback callback)
 		{
@@ -66,6 +76,8 @@ namespace leth
 		bool CreateSurface();
 
 		bool CreateSceneResources();
+		bool CreateTrianglePipelines();
+		void DestroyTrianglePipelines();
 		bool DrawFrame();
 
 		void RecordScene(const VkClearColorValue &color);
@@ -80,6 +92,7 @@ namespace leth
 
 	private:
 		const VirtualFileSystem &m_Vfs;
+		VkRHIMode m_Mode;
 
 		bool m_IsValidationLayersEnabled = false;
 		bool m_IsSwapchainDirty = false;

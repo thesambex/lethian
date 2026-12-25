@@ -22,7 +22,7 @@
 namespace leth
 {
 	class VkDeviceCtx;
-	struct Image;
+	struct TextureData;
 
 	class VkSpriteRenderer
 	{
@@ -35,8 +35,9 @@ namespace leth
 
 		[[nodiscard]] bool Create(std::span<const VkFormat> colorFormats);
 
-		[[nodiscard]] TextureHandle CreateTexture(const Image &image);
+		[[nodiscard]] TextureHandle CreateTexture(const TextureData &data);
 		void DestroyTexture(TextureHandle handle);
+		[[nodiscard]] VkImageView GetTextureView(TextureHandle handle) const;
 
 		void Submit(const Camera2D &camera, std::span<const SpriteInstance> sprites,
 					std::span<const SpriteBatch> batches);

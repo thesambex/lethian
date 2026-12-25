@@ -10,14 +10,18 @@ set(STUDIO_SRC
     GameFramework.cpp
     Deploy/CookJob.hpp
     Deploy/CookJob.cpp
-    Project/Project.hpp
-    Project/Project.cpp)
+    Project/ProjectDialog.hpp
+    Project/ProjectDialog.cpp
+    Project/ProjectSession.hpp
+    Project/ProjectSession.cpp)
 
 source_group("Studio" FILES ${STUDIO_SRC})
 
 set(PRESENTATION_SRC
     Presentation/StudioWindow.hpp
-    Presentation/StudioWindow.cpp)
+    Presentation/StudioWindow.cpp
+    Presentation/AssetPanel.hpp
+    Presentation/AssetPanel.cpp)
 
 source_group("Presentation" FILES ${PRESENTATION_SRC})
 

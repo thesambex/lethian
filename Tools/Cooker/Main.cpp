@@ -6,7 +6,6 @@
 #include <nlohmann/json.hpp>
 
 #include <Lethian/Core/Utils/Logger.hpp>
-#include <Lethian/Platforms/Windows/WindowsStorage.hpp>
 
 #include "AssetCooker.hpp"
 #include "PakWritter.hpp"
@@ -24,6 +23,7 @@ int main(int argc, char *argv[])
 {
 	const char *inputFileArg = nullptr;
 	const char *outputFileArg = nullptr;
+	const char *platformArg = "windows";
 
 	for (int i = 1; i < argc; i++)
 	{
@@ -35,6 +35,10 @@ int main(int argc, char *argv[])
 		{
 			outputFileArg = argv[++i];
 		}
+		else if (std::strcmp(argv[i], "-p") == 0 && i + 1 < argc)
+		{
+			platformArg = argv[++i];
+		}
 	}
 
 	if (!inputFileArg || !outputFileArg)
@@ -42,22 +46,38 @@ int main(int argc, char *argv[])
 
 	std::filesystem::path inputFilePath(inputFileArg);
 
-	if (std::filesystem::is_directory(inputFilePath))
+	if (std::filesystem::is_directory(inputFilePath) || inputFilePath.filename() == "Game.json")
 	{
 		leth::Logger::Initialize();
 
-		const auto source = leth::WindowsStorage().OpenDirectory(inputFilePath);
-		if (!source)
+		const auto platform = FindPlatform(platformArg);
+		if (!platform)
+		{
+			std::cerr << "Unknown platform: " << platformArg << '\n';
+			return EXIT_FAILURE;
+		}
+
+		std::string error;
+		const auto project = LoadProject(inputFilePath, error);
+		if (!project)
+		{
+			std::cerr << error << '\n';
+			return EXIT_FAILURE;
+		}
+
+		const CookReport report = CookProject(*project, *platform);
+		if (!report.errors.empty())
 			return EXIT_FAILURE;
 
-		const CookResult result = CookAssets(*source, outputFileArg);
+		const PackResult result = PackProject(*project, *platform, outputFileArg);
 		if (!result.isSuccess)
 		{
 			std::cerr << result.error << '\n';
 			return EXIT_FAILURE;
 		}
 
-		std::cout << result.fileCount << " file(s) cooked.\n";
+		std::cout << report.cookedCount << " file(s) cooked, " << report.upToDateCount << " up to date, "
+				  << result.fileCount << " packed.\n";
 		return EXIT_SUCCESS;
 	}
 

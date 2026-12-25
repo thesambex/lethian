@@ -75,7 +75,7 @@ namespace leth
 		void DestroySwapchain();
 
 		VkSurfaceFormat2KHR ChooseSwapChainSurfaceFormat(
-			const std::vector<VkSurfaceFormat2KHR> &availableFormats) const;
+			const SwapchainDesc &desc, const std::vector<VkSurfaceFormat2KHR> &availableFormats) const;
 		VkPresentModeKHR ChooseSwapChainPresentMode(const std::vector<VkPresentModeKHR> &availablePresentModes) const;
 		VkExtent2D ChooseSwapChainExtent(const SwapchainDesc &desc,
 										 const VkSurfaceCapabilities2KHR &capabilities) const;

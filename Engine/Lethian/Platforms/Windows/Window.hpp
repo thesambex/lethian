@@ -37,7 +37,7 @@ namespace leth
 #endif // ENV_EDITOR
 
 	private:
-		std::string_view m_Title;
+		std::string m_Title;
 
 #if ENV_EDITOR
 		MessageHook m_MessageHook;

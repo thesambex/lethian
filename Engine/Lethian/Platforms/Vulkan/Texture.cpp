@@ -1,4 +1,4 @@
-#include <Lethian/Core/Assets/Image.hpp>
+#include <Lethian/Core/Assets/Texture.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 
 #include <vulkan/vk_enum_string_helper.h>
@@ -9,9 +9,28 @@
 
 namespace leth
 {
-	constexpr VkFormat TextureFormat = VK_FORMAT_R8G8B8A8_SRGB;
 	constexpr VkImageSubresourceRange ColorRange{
 		.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .baseMipLevel = 0, .levelCount = 1, .baseArrayLayer = 0, .layerCount = 1};
+
+	static VkFormat GetVkFormat(TextureFormat format)
+	{
+		switch (format)
+		{
+		case TextureFormat::Rgba8Unorm:
+			return VK_FORMAT_R8G8B8A8_UNORM;
+		case TextureFormat::Rgba8Srgb:
+			return VK_FORMAT_R8G8B8A8_SRGB;
+		case TextureFormat::Bc1Unorm:
+			return VK_FORMAT_BC1_RGB_UNORM_BLOCK;
+		case TextureFormat::Bc1Srgb:
+			return VK_FORMAT_BC1_RGB_SRGB_BLOCK;
+		case TextureFormat::Bc3Unorm:
+			return VK_FORMAT_BC3_UNORM_BLOCK;
+		case TextureFormat::Bc3Srgb:
+			return VK_FORMAT_BC3_SRGB_BLOCK;
+		}
+		return VK_FORMAT_UNDEFINED;
+	}
 
 	static bool Check(VkResult result, const char *action)
 	{
@@ -36,9 +55,10 @@ namespace leth
 		vkFreeMemory(device, m_Memory, nullptr);
 	}
 
-	bool VkTextureCtx::Create(const Image &image)
+	bool VkTextureCtx::Create(const TextureData &texture)
 	{
-		return CreateImage(image.width, image.height) && Upload(image) && CreateView() && CreateSampler();
+		m_Format = GetVkFormat(texture.format);
+		return CreateImage(texture.width, texture.height) && Upload(texture) && CreateView() && CreateSampler();
 	}
 
 	bool VkTextureCtx::CreateImage(std::uint32_t width, std::uint32_t height)
@@ -55,9 +75,20 @@ namespace leth
 			return false;
 		}
 
+		constexpr VkFormatFeatureFlags requiredFeatures =
+			VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+
+		VkFormatProperties formatProperties{};
+		vkGetPhysicalDeviceFormatProperties(m_DeviceCtx->GetPhysicalDevice(), m_Format, &formatProperties);
+		if ((formatProperties.optimalTilingFeatures & requiredFeatures) != requiredFeatures)
+		{
+			LETH_CORE_ERROR("[Vulkan] Texture format is not supported by the GPU: {}", string_VkFormat(m_Format));
+			return false;
+		}
+
 		const VkImageCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
 										   .imageType = VK_IMAGE_TYPE_2D,
-										   .format = TextureFormat,
+										   .format = m_Format,
 										   .extent = {.width = width, .height = height, .depth = 1},
 										   .mipLevels = 1,
 										   .arrayLayers = 1,
@@ -89,12 +120,12 @@ namespace leth
 			   Check(vkBindImageMemory(device, m_Image, m_Memory, 0), "bind texture memory");
 	}
 
-	bool VkTextureCtx::Upload(const Image &image)
+	bool VkTextureCtx::Upload(const TextureData &texture)
 	{
 		const VkDevice device = m_DeviceCtx->GetLogicalDevice();
 
 		VkBufferCtx staging(m_DeviceCtx);
-		if (!staging.Create(image.pixels, VK_BUFFER_USAGE_TRANSFER_SRC_BIT))
+		if (!staging.Create(texture.data, VK_BUFFER_USAGE_TRANSFER_SRC_BIT))
 			return false;
 
 		const VkCommandPoolCreateInfo poolInfo{.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
@@ -139,7 +170,7 @@ namespace leth
 
 			const VkBufferImageCopy region{
 				.imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .layerCount = 1},
-				.imageExtent = {.width = image.width, .height = image.height, .depth = 1}};
+				.imageExtent = {.width = texture.width, .height = texture.height, .depth = 1}};
 			vkCmdCopyBufferToImage(cmds, staging.GetBuffer(), m_Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
 			barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
@@ -174,7 +205,7 @@ namespace leth
 		const VkImageViewCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
 											   .image = m_Image,
 											   .viewType = VK_IMAGE_VIEW_TYPE_2D,
-											   .format = TextureFormat,
+											   .format = m_Format,
 											   .subresourceRange = ColorRange};
 
 		return Check(vkCreateImageView(m_DeviceCtx->GetLogicalDevice(), &createInfo, nullptr, &m_View),

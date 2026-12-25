@@ -10,6 +10,7 @@ namespace leth
 	class ADisplay;
 	struct Camera2D;
 	struct Image;
+	struct TextureData;
 
 	class LETH_CORE_API ARHIDriver
 	{
@@ -22,7 +23,8 @@ namespace leth
 
 		[[nodiscard]] virtual Vector2 GetRenderSize() const = 0;
 
-		[[nodiscard]] virtual TextureHandle CreateTexture(const Image &image) = 0;
+		[[nodiscard]] TextureHandle CreateTexture(const Image &image);
+		[[nodiscard]] virtual TextureHandle CreateTexture(const TextureData &texture) = 0;
 		virtual void DestroyTexture(TextureHandle texture) = 0;
 
 		virtual void SubmitSprites(const Camera2D &camera, std::span<const SpriteInstance> sprites,

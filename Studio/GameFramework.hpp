@@ -4,11 +4,12 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 
 class GameFramework : public leth::AEngineFramework
 {
 public:
-	GameFramework(const leth::GameMeta &meta, const std::filesystem::path &projectDir);
+	GameFramework(const leth::GameMeta &meta, const std::optional<std::filesystem::path> &projectPath);
 	~GameFramework();
 
 protected:
@@ -19,6 +20,7 @@ protected:
 private:
 	void RegisterAssets();
 
-	std::filesystem::path m_DataDir;
+	std::optional<std::filesystem::path> m_StartupProject;
+	std::unique_ptr<class ProjectSession> m_Session;
 	std::unique_ptr<class StudioWindow> m_MainWindow;
 };

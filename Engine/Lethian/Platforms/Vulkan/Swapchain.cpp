@@ -1,4 +1,3 @@
-#include <Lethian/Core/Defines.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 
 #include <algorithm>
@@ -12,12 +11,6 @@
 
 namespace leth
 {
-#if ENV_EDITOR
-	constexpr VkFormat PreferredSurfaceFormat = VK_FORMAT_B8G8R8A8_UNORM;
-#else
-	constexpr VkFormat PreferredSurfaceFormat = VK_FORMAT_B8G8R8A8_SRGB;
-#endif // ENV_EDITOR
-
 	VkSwapchainCtx::VkSwapchainCtx(VkDeviceCtx *deviceCtx, const VkSurfaceKHR &surface)
 		: m_DeviceCtx(deviceCtx), m_Surface(surface)
 	{
@@ -97,7 +90,7 @@ namespace leth
 
 		const auto &supportDetails = QuerySwapChainSupport(m_DeviceCtx->GetPhysicalDevice(), m_Surface);
 
-		const VkSurfaceFormat2KHR &surfaceFormat = ChooseSwapChainSurfaceFormat(supportDetails.formats);
+		const VkSurfaceFormat2KHR &surfaceFormat = ChooseSwapChainSurfaceFormat(desc, supportDetails.formats);
 		const VkPresentModeKHR &presentMode = ChooseSwapChainPresentMode(supportDetails.presentModes);
 		const VkExtent2D &extent = ChooseSwapChainExtent(desc, supportDetails.capabilities);
 
@@ -279,11 +272,13 @@ namespace leth
 	}
 
 	VkSurfaceFormat2KHR VkSwapchainCtx::ChooseSwapChainSurfaceFormat(
-		const std::vector<VkSurfaceFormat2KHR> &availableFormats) const
+		const SwapchainDesc &desc, const std::vector<VkSurfaceFormat2KHR> &availableFormats) const
 	{
+		const VkFormat preferredFormat = desc.isSrgb ? VK_FORMAT_B8G8R8A8_SRGB : VK_FORMAT_B8G8R8A8_UNORM;
+
 		for (const auto &availableFormat : availableFormats)
 		{
-			if (availableFormat.surfaceFormat.format == PreferredSurfaceFormat &&
+			if (availableFormat.surfaceFormat.format == preferredFormat &&
 				availableFormat.surfaceFormat.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
 			{
 				return availableFormat;

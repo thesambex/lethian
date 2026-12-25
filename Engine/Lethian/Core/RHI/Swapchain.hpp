@@ -14,5 +14,6 @@ namespace leth
 		std::uint32_t imageCount = 3;
 
 		bool isVsyncEnabled = true;
+		bool isSrgb = false;
 	};
 } // namespace leth

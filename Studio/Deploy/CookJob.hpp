@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <future>
+#include <optional>
 #include <string>
 
 #include <AssetCooker.hpp>
@@ -9,8 +10,8 @@
 class CookJob
 {
 public:
-	void Start(const std::filesystem::path &dataDir, const std::filesystem::path &output);
-	void Update();
+	void Start(const Project &project, TargetPlatform platform, std::optional<std::filesystem::path> package);
+	[[nodiscard]] bool Update();
 
 	[[nodiscard]] bool IsRunning() const
 	{
@@ -28,7 +29,16 @@ public:
 	}
 
 private:
-	std::future<CookResult> m_Task;
+	struct Result
+	{
+		bool isSuccess;
+		std::string status;
+	};
+
+	[[nodiscard]] static Result Run(const Project &project, TargetPlatform platform,
+									const std::optional<std::filesystem::path> &package);
+
+	std::future<Result> m_Task;
 	std::string m_Status;
 	bool m_IsFailed = false;
 };

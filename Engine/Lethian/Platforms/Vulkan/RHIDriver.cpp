@@ -109,7 +109,8 @@ namespace leth
 		vkCmdBeginRendering(cmds, &renderingInfo);
 	}
 
-	VkRHIDriver::VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs) : ARHIDriver(display), m_Vfs(vfs)
+	VkRHIDriver::VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs, VkRHIMode mode)
+		: ARHIDriver(display), m_Vfs(vfs), m_Mode(mode)
 	{
 	}
 
@@ -133,19 +134,9 @@ namespace leth
 			m_VertexBuffer = nullptr;
 		}
 
-		if (m_Pipeline)
-		{
-			delete m_Pipeline;
-			m_Pipeline = nullptr;
-		}
+		DestroyTrianglePipelines();
 
 #if ENV_EDITOR
-		if (m_ViewportPipeline)
-		{
-			delete m_ViewportPipeline;
-			m_ViewportPipeline = nullptr;
-		}
-
 		if (m_ViewportTarget)
 		{
 			delete m_ViewportTarget;
@@ -205,6 +196,7 @@ namespace leth
 			.height = static_cast<std::uint32_t>(display->GetHeight()),
 			.imageCount = 3,
 			.isVsyncEnabled = true,
+			.isSrgb = m_Mode == VkRHIMode::Game,
 		};
 
 		m_SwapchainCtx = new VkSwapchainCtx(m_DeviceCtx, m_Surface);
@@ -235,8 +227,17 @@ namespace leth
 		if (!m_SpriteRenderer->Create(spriteFormats))
 			return false;
 
-		constexpr std::string_view vertexPath = "shaders/vertex.spv";
-		constexpr std::string_view fragmentPath = "shaders/fragment.spv";
+		m_VertexBuffer = new VkBufferCtx(m_DeviceCtx);
+		if (!m_VertexBuffer->Create(std::as_bytes(std::span(TriangleVertices)), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT))
+			return false;
+
+		return CreateTrianglePipelines();
+	}
+
+	bool VkRHIDriver::CreateTrianglePipelines()
+	{
+		constexpr std::string_view vertexPath = "shaders/vertex.vert.spv";
+		constexpr std::string_view fragmentPath = "shaders/pixel.frag.spv";
 		if (!m_Vfs.Exists(vertexPath) || !m_Vfs.Exists(fragmentPath))
 		{
 			LETH_CORE_WARN("[Vulkan] The project has no triangle shaders, skipping.");
@@ -266,8 +267,18 @@ namespace leth
 			return false;
 #endif // ENV_EDITOR
 
-		m_VertexBuffer = new VkBufferCtx(m_DeviceCtx);
-		return m_VertexBuffer->Create(std::as_bytes(std::span(TriangleVertices)), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+		return true;
+	}
+
+	void VkRHIDriver::DestroyTrianglePipelines()
+	{
+		delete m_Pipeline;
+		m_Pipeline = nullptr;
+
+#if ENV_EDITOR
+		delete m_ViewportPipeline;
+		m_ViewportPipeline = nullptr;
+#endif // ENV_EDITOR
 	}
 
 	Vector2 VkRHIDriver::GetRenderSize() const
@@ -285,9 +296,9 @@ namespace leth
 		return {static_cast<float>(extent.width), static_cast<float>(extent.height)};
 	}
 
-	TextureHandle VkRHIDriver::CreateTexture(const Image &image)
+	TextureHandle VkRHIDriver::CreateTexture(const TextureData &texture)
 	{
-		return m_SpriteRenderer ? m_SpriteRenderer->CreateTexture(image) : TextureHandle::Invalid;
+		return m_SpriteRenderer ? m_SpriteRenderer->CreateTexture(texture) : TextureHandle::Invalid;
 	}
 
 	void VkRHIDriver::DestroyTexture(TextureHandle texture)
@@ -468,6 +479,23 @@ namespace leth
 	bool VkRHIDriver::ResizeViewport(std::uint32_t width, std::uint32_t height)
 	{
 		return m_ViewportTarget->Resize({.width = width, .height = height});
+	}
+
+	VkImageView VkRHIDriver::GetTextureView(TextureHandle texture) const
+	{
+		return m_SpriteRenderer->GetTextureView(texture);
+	}
+
+	bool VkRHIDriver::ReloadShaders()
+	{
+		vkDeviceWaitIdle(m_DeviceCtx->GetLogicalDevice());
+		DestroyTrianglePipelines();
+
+		if (CreateTrianglePipelines())
+			return true;
+
+		DestroyTrianglePipelines();
+		return false;
 	}
 
 	VkImageView VkRHIDriver::GetViewportImageView() const

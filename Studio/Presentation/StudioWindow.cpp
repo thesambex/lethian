@@ -1,19 +1,20 @@
 #include <Lethian/Platforms/Windows/Window.hpp>
 #include <Lethian/Platforms/Vulkan/RHIDriver.hpp>
-#include <Lethian/Core/Utils/FileSystem.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 
 #include <imgui_internal.h>
 #include <imgui_impl_vulkan.h>
 #include <imgui_impl_win32.h>
 
+#include "../Project/ProjectDialog.hpp"
+#include "../Project/ProjectSession.hpp"
 #include "StudioWindow.hpp"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 constexpr const char *ViewportTitle = "Viewport";
 constexpr const char *TestPanelTitle = "Test Panel";
-constexpr const char *PackageName = "data.pak";
+constexpr const char *AssetPanelTitle = "Assets";
 constexpr ImVec4 ErrorColor(1.f, 0.4f, 0.4f, 1.f);
 constexpr float TestPanelRatio = 0.22f;
 constexpr std::uint32_t TexturePoolSize = 64;
@@ -29,8 +30,9 @@ static int CreateVkSurface(ImGuiViewport *viewport, ImU64 instance, const void *
 								   reinterpret_cast<VkSurfaceKHR *>(surface));
 }
 
-StudioWindow::StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const std::filesystem::path &dataDir)
-	: m_Window(window), m_Rhi(rhi), m_DataDir(dataDir)
+StudioWindow::StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vfs,
+						   ProjectSession &session)
+	: m_Window(window), m_Rhi(rhi), m_Session(session), m_AssetPanel(rhi, vfs)
 {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -46,6 +48,8 @@ StudioWindow::~StudioWindow()
 	if (m_IsVulkanReady)
 	{
 		vkDeviceWaitIdle(m_Rhi.GetEditorContext().device);
+
+		m_AssetPanel.Release();
 
 		if (m_ViewportTexture != VK_NULL_HANDLE)
 			ImGui_ImplVulkan_RemoveTexture(m_ViewportTexture);
@@ -101,6 +105,8 @@ bool StudioWindow::Initialize()
 
 	m_Rhi.SetOverlayCallback([](VkCommandBuffer cmds) { ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmds); });
 
+	ShowProject();
+
 	return true;
 }
 
@@ -108,6 +114,8 @@ void StudioWindow::Present()
 {
 	if (!m_IsVulkanReady)
 		return;
+
+	UpdateProject();
 
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplWin32_NewFrame();
@@ -118,34 +126,76 @@ void StudioWindow::Present()
 	DrawViewport();
 	DrawTestPanel();
 
+	if (m_AssetPanel.Draw(AssetPanelTitle, m_Session.IsBusy()))
+		m_Session.Cook();
+
 	if (m_IsDemoVisible)
 		ImGui::ShowDemoWindow(&m_IsDemoVisible);
 
 	ImGui::Render();
 }
 
+void StudioWindow::UpdateProject()
+{
+	if (m_IsOpenRequested)
+	{
+		m_IsOpenRequested = false;
+
+		const auto path = ShowOpenProjectDialog(m_Window.GetHandle().window);
+		if (path && m_Session.Open(*path))
+			ShowProject();
+	}
+
+	if (!m_Session.Update())
+		return;
+
+	if (!m_Rhi.ReloadShaders())
+		LETH_LOG_ERROR("[Studio] Failed to reload the project shaders.");
+
+	m_AssetPanel.Refresh(m_Session.GetProject());
+}
+
+void StudioWindow::ShowProject()
+{
+	const Project *project = m_Session.GetProject();
+	if (!project)
+		return;
+
+	const std::u8string name(project->name.begin(), project->name.end());
+	const std::wstring title = L"Lethian Studio - " + std::filesystem::path(name).wstring();
+	SetWindowTextW(static_cast<HWND>(m_Window.GetHandle().window), title.c_str());
+
+	m_AssetPanel.Refresh(project);
+}
+
 void StudioWindow::DrawMenuBar()
 {
-	m_CookJob.Update();
-
 	if (!ImGui::BeginMainMenuBar())
 		return;
 
-	if (ImGui::BeginMenu("Deploy"))
+	if (ImGui::BeginMenu("File"))
 	{
-		if (ImGui::MenuItem("Cook assets", nullptr, false, !m_CookJob.IsRunning()))
-			m_CookJob.Start(m_DataDir, leth::FileSystem::GetExecutableDir() / PackageName);
+		if (ImGui::MenuItem("Open project...", nullptr, false, !m_Session.IsBusy()))
+			m_IsOpenRequested = true;
 
 		ImGui::EndMenu();
 	}
 
-	if (!m_CookJob.GetStatus().empty())
+	if (ImGui::BeginMenu("Deploy"))
+	{
+		if (ImGui::MenuItem("Cook assets", nullptr, false, m_Session.GetProject() && !m_Session.IsBusy()))
+			m_Session.Deploy();
+
+		ImGui::EndMenu();
+	}
+
+	if (!m_Session.GetStatus().empty())
 	{
 		ImGui::Separator();
-		if (m_CookJob.IsFailed())
-			ImGui::TextColored(ErrorColor, "%s", m_CookJob.GetStatus().c_str());
+		if (m_Session.IsFailed())
+			ImGui::TextColored(ErrorColor, "%s", m_Session.GetStatus().c_str());
 		else
-			ImGui::TextUnformatted(m_CookJob.GetStatus().c_str());
+			ImGui::TextUnformatted(m_Session.GetStatus().c_str());
 	}
 
 	ImGui::EndMainMenuBar();
@@ -164,6 +214,7 @@ void StudioWindow::DrawDockSpace()
 		ImGuiID centerId = dockSpaceId;
 		const ImGuiID sideId = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Left, TestPanelRatio, nullptr, &centerId);
 
+		ImGui::DockBuilderDockWindow(AssetPanelTitle, sideId);
 		ImGui::DockBuilderDockWindow(TestPanelTitle, sideId);
 		ImGui::DockBuilderDockWindow(ViewportTitle, centerId);
 		ImGui::DockBuilderFinish(dockSpaceId);

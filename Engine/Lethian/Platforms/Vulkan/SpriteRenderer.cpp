@@ -1,4 +1,4 @@
-#include <Lethian/Core/Assets/Image.hpp>
+#include <Lethian/Core/Assets/Texture.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 
 #include <algorithm>
@@ -93,16 +93,16 @@ namespace leth
 		return true;
 	}
 
-	TextureHandle VkSpriteRenderer::CreateTexture(const Image &image)
+	TextureHandle VkSpriteRenderer::CreateTexture(const TextureData &data)
 	{
-		if (image.pixels.size() != static_cast<std::size_t>(image.width) * image.height * 4)
+		if (data.data.size() != GetTextureSize(data.format, data.width, data.height))
 		{
-			LETH_CORE_ERROR("[Vulkan] Texture data does not match its size: {}x{}", image.width, image.height);
+			LETH_CORE_ERROR("[Vulkan] Texture data does not match its size: {}x{}", data.width, data.height);
 			return TextureHandle::Invalid;
 		}
 
 		Texture texture{.texture = std::make_unique<VkTextureCtx>(m_DeviceCtx)};
-		if (!texture.texture->Create(image) || !AllocateSet(texture))
+		if (!texture.texture->Create(data) || !AllocateSet(texture))
 			return TextureHandle::Invalid;
 
 		const auto handle = static_cast<TextureHandle>(++m_LastTextureId);
@@ -121,6 +121,12 @@ namespace leth
 		vkDeviceWaitIdle(device);
 		vkFreeDescriptorSets(device, texture->second.pool, 1, &texture->second.set);
 		m_Textures.erase(texture);
+	}
+
+	VkImageView VkSpriteRenderer::GetTextureView(TextureHandle handle) const
+	{
+		const auto texture = m_Textures.find(handle);
+		return texture != m_Textures.end() ? texture->second.texture->GetView() : VK_NULL_HANDLE;
 	}
 
 	void VkSpriteRenderer::Submit(const Camera2D &camera, std::span<const SpriteInstance> sprites,

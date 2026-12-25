@@ -17,6 +17,11 @@ namespace leth
 		return true;
 	}
 
+	void VirtualFileSystem::UnmountAll()
+	{
+		m_Sources.clear();
+	}
+
 	bool VirtualFileSystem::Exists(std::string_view path) const
 	{
 		const auto normalized = Normalize(path);

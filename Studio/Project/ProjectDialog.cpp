@@ -4,9 +4,9 @@
 
 #include <string_view>
 
-#include "Project.hpp"
+#include "ProjectDialog.hpp"
 
-static std::optional<std::filesystem::path> GetProjectArgument()
+std::optional<std::filesystem::path> GetProjectArgument()
 {
 	int count = 0;
 	wchar_t **arguments = CommandLineToArgvW(GetCommandLineW(), &count);
@@ -24,25 +24,27 @@ static std::optional<std::filesystem::path> GetProjectArgument()
 	return project;
 }
 
-static std::optional<std::filesystem::path> PickFolder()
+std::optional<std::filesystem::path> ShowOpenProjectDialog(void *owner)
 {
 	const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
-	std::optional<std::filesystem::path> folder;
+	std::optional<std::filesystem::path> file;
 	IFileOpenDialog *dialog = nullptr;
 
 	if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))))
 	{
-		dialog->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
-		dialog->SetTitle(L"Open Lethian project");
+		constexpr COMDLG_FILTERSPEC filter{L"Lethian project (Game.json)", L"Game.json"};
+		dialog->SetFileTypes(1, &filter);
+		dialog->SetOptions(FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NOCHANGEDIR);
+		dialog->SetTitle(L"Open project");
 
 		IShellItem *item = nullptr;
-		if (SUCCEEDED(dialog->Show(nullptr)) && SUCCEEDED(dialog->GetResult(&item)))
+		if (SUCCEEDED(dialog->Show(static_cast<HWND>(owner))) && SUCCEEDED(dialog->GetResult(&item)))
 		{
 			wchar_t *path = nullptr;
 			if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)))
 			{
-				folder = path;
+				file = path;
 				CoTaskMemFree(path);
 			}
 			item->Release();
@@ -53,24 +55,5 @@ static std::optional<std::filesystem::path> PickFolder()
 	if (SUCCEEDED(initialized))
 		CoUninitialize();
 
-	return folder;
-}
-
-std::optional<std::filesystem::path> OpenProject()
-{
-	auto project = GetProjectArgument();
-	if (!project)
-		project = PickFolder();
-	if (!project)
-		return std::nullopt;
-
-	std::error_code error;
-	if (!std::filesystem::is_directory(*project / "data", error))
-	{
-		const std::wstring message = L"The project has no \"data\" folder:\n" + project->wstring();
-		MessageBoxW(nullptr, message.c_str(), L"Lethian Studio", MB_OK | MB_ICONERROR);
-		return std::nullopt;
-	}
-
-	return project;
+	return file;
 }

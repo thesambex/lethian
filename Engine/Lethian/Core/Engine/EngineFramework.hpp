@@ -13,7 +13,7 @@ namespace leth
 		int majorVersion;
 		int minorVersion;
 		int versionPatch;
-		std::string_view name;
+		std::string name;
 	};
 
 	class LETH_CORE_API GameMetaCtx

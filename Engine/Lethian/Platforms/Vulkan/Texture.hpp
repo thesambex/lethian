@@ -7,7 +7,7 @@
 namespace leth
 {
 	class VkDeviceCtx;
-	struct Image;
+	struct TextureData;
 
 	class VkTextureCtx
 	{
@@ -18,7 +18,7 @@ namespace leth
 		VkTextureCtx(const VkTextureCtx &) = delete;
 		VkTextureCtx &operator=(const VkTextureCtx &) = delete;
 
-		[[nodiscard]] bool Create(const Image &image);
+		[[nodiscard]] bool Create(const TextureData &texture);
 
 		[[nodiscard]] VkImageView GetView() const
 		{
@@ -32,13 +32,14 @@ namespace leth
 
 	private:
 		[[nodiscard]] bool CreateImage(std::uint32_t width, std::uint32_t height);
-		[[nodiscard]] bool Upload(const Image &image);
+		[[nodiscard]] bool Upload(const TextureData &texture);
 		[[nodiscard]] bool CreateView();
 		[[nodiscard]] bool CreateSampler();
 
 	private:
 		VkDeviceCtx *m_DeviceCtx = nullptr;
 
+		VkFormat m_Format = VK_FORMAT_UNDEFINED;
 		VkImage m_Image = VK_NULL_HANDLE;
 		VkDeviceMemory m_Memory = VK_NULL_HANDLE;
 		VkImageView m_View = VK_NULL_HANDLE;

@@ -1,5 +1,7 @@
 #include <Lethian/Core/Utils/Logger.hpp>
 
+#include <filesystem>
+
 #include "WindowCallback.hpp"
 #include "Window.hpp"
 
@@ -41,7 +43,7 @@ namespace leth
 			return false;
 		}
 
-		m_Window = CreateWindowEx(0, _className, m_Title.data(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
+		m_Window = CreateWindowEx(0, _className, "", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
 								  width, height, nullptr, nullptr, hInstance, this);
 
 		if (!m_Window)
@@ -49,6 +51,9 @@ namespace leth
 			LETH_CORE_CRITICAL("[engine] Failed to create window.");
 			return false;
 		}
+
+		const std::u8string title(m_Title.begin(), m_Title.end());
+		SetWindowTextW(m_Window, std::filesystem::path(title).c_str());
 
 		ShowWindow(m_Window, SW_SHOWMAXIMIZED);
 

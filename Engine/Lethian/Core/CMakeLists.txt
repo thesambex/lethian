@@ -17,6 +17,12 @@ set(ASSET_SRC
     Assets/Asset.hpp
     Assets/Asset.cpp
     Assets/Image.hpp
+    Assets/Texture.hpp
+    Assets/Texture.cpp
+    Assets/TextureLoader.hpp
+    Assets/TextureLoader.cpp
+    Assets/Dds.hpp
+    Assets/Dds.cpp
     Assets/TiledLoader.hpp
     Assets/TiledLoader.cpp)
 
@@ -24,7 +30,9 @@ source_group("Core/Assets" FILES ${ASSET_SRC})
 
 set(ENGINE_SRC
     Engine/EngineFramework.hpp
-    Engine/EngineFramework.cpp)
+    Engine/EngineFramework.cpp
+    Engine/GameMetaLoader.hpp
+    Engine/GameMetaLoader.cpp)
 
 source_group("Core/Engine" FILES ${ENGINE_SRC})
 

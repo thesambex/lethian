@@ -1,5 +1,4 @@
 #include <Lethian/Platforms/Windows/Window.hpp>
-#include <Lethian/Platforms/Windows/WindowsStorage.hpp>
 #include <Lethian/Platforms/Vulkan/RHIDriver.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 
@@ -9,19 +8,20 @@
 #include <nlohmann/json.hpp>
 
 #include "Presentation/StudioWindow.hpp"
+#include "Project/ProjectSession.hpp"
 #include "GameFramework.hpp"
 
-GameFramework::GameFramework(const leth::GameMeta &meta, const std::filesystem::path &projectDir)
-	: leth::AEngineFramework(meta), m_DataDir(projectDir / "data")
+GameFramework::GameFramework(const leth::GameMeta &meta, const std::optional<std::filesystem::path> &projectPath)
+	: leth::AEngineFramework(meta), m_StartupProject(projectPath), m_Session(std::make_unique<ProjectSession>(vfs))
 {
 	leth::Logger::Initialize();
 
 	RegisterAssets();
 
 	auto window = std::make_unique<leth::Window>("Lethian Studio");
-	auto driver = std::make_unique<leth::VkRHIDriver>(window.get(), vfs);
+	auto driver = std::make_unique<leth::VkRHIDriver>(window.get(), vfs, leth::VkRHIMode::Editor);
 
-	m_MainWindow = std::make_unique<StudioWindow>(*window, *driver, m_DataDir);
+	m_MainWindow = std::make_unique<StudioWindow>(*window, *driver, vfs, *m_Session);
 
 	display = std::move(window);
 	rhi = std::move(driver);
@@ -48,6 +48,6 @@ void GameFramework::OnShutdown()
 
 void GameFramework::RegisterAssets()
 {
-	if (!vfs.Mount(leth::WindowsStorage().OpenDirectory(m_DataDir)))
-		LETH_LOG_CRITICAL("[Studio] Failed to map the project data folder.");
+	if (m_StartupProject)
+		m_Session->Open(*m_StartupProject);
 }
