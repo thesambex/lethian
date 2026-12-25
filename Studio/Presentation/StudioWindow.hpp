@@ -16,6 +16,7 @@
 #include "../Editor/ViewportEditor.hpp"
 #include "AssetPanel.hpp"
 #include "LayersPanel.hpp"
+#include "LogPanel.hpp"
 #include "ScenePanel.hpp"
 #include "TileSetPanel.hpp"
 
@@ -33,7 +34,7 @@ class StudioWindow
 {
 public:
 	StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vfs,
-				 const leth::InputEvents &input, ProjectSession &session);
+				 const leth::InputEvents &input, ProjectSession &session, std::shared_ptr<LogSink> logSink);
 	~StudioWindow();
 
 	StudioWindow(const StudioWindow &) = delete;
@@ -84,6 +85,7 @@ private:
 	LayersPanel m_LayersPanel;
 	ScenePanel m_ScenePanel;
 	ViewportEditor m_ViewportEditor;
+	LogPanel m_LogPanel;
 
 	std::string m_ScenePath;
 	std::string m_SaveError;

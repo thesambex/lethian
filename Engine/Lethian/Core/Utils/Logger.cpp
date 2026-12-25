@@ -13,7 +13,7 @@ namespace leth
 	std::shared_ptr<spdlog::logger> Logger::s_CoreLogger;
 	std::shared_ptr<spdlog::logger> Logger::s_ClientLogger;
 
-	void Logger::Initialize()
+	void Logger::Initialize(const std::vector<spdlog::sink_ptr> &extraSinks)
 	{
 		if (s_CoreLogger)
 			return;
@@ -31,6 +31,8 @@ namespace leth
 
 		logSinks[0]->set_pattern("%^[%T] %n: %v%$");
 		logSinks[1]->set_pattern("[%T] [%l] %n: %v");
+
+		logSinks.insert(logSinks.end(), extraSinks.begin(), extraSinks.end());
 
 		s_CoreLogger = std::make_shared<spdlog::logger>("Lethian", begin(logSinks), end(logSinks));
 		spdlog::register_logger(s_CoreLogger);

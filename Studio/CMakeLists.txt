@@ -32,7 +32,9 @@ set(PRESENTATION_SRC
     Presentation/LayersPanel.hpp
     Presentation/LayersPanel.cpp
     Presentation/TileSetPanel.hpp
-    Presentation/TileSetPanel.cpp)
+    Presentation/TileSetPanel.cpp
+    Presentation/LogPanel.hpp
+    Presentation/LogPanel.cpp)
 
 source_group("Presentation" FILES ${PRESENTATION_SRC})
 
@@ -46,7 +48,9 @@ set(EDITOR_SRC
     Editor/ViewportEditor.hpp
     Editor/ViewportEditor.cpp
     Editor/ViewTransform.hpp
-    Editor/TileBrush.hpp)
+    Editor/TileBrush.hpp
+    Editor/LogSink.hpp
+    Editor/LogSink.cpp)
 
 source_group("Editor" FILES ${EDITOR_SRC})
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include <spdlog/spdlog.h>
 
@@ -11,7 +12,7 @@ namespace leth
 	class LETH_CORE_API Logger
 	{
 	public:
-		static void Initialize();
+		static void Initialize(const std::vector<spdlog::sink_ptr> &extraSinks = {});
 
 		inline static const std::shared_ptr<spdlog::logger> &GetCoreLogger()
 		{

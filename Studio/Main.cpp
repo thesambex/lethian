@@ -5,7 +5,7 @@
 
 int WINAPI WinMain(HINSTANCE _In_ hInstance, HINSTANCE _In_opt_ hPrevInstance, LPSTR _In_ cmdLine, int _In_ cmdShow)
 {
-	GameFramework game({.majorVersion = 0, .minorVersion = 1, .versionPatch = 0, .name = "The Observer: Ethereal", .startScene = {}},
+	GameFramework game({.majorVersion = 0, .minorVersion = 1, .versionPatch = 0, .name = "2026.1.0", .startScene = {}},
 					   GetProjectArgument());
 	if (!game.Initialize())
 	{

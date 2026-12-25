@@ -30,6 +30,7 @@ constexpr const char *HierarchyTitle = "Scene";
 constexpr const char *InspectorTitle = "Inspector";
 constexpr const char *LayersTitle = "Layers";
 constexpr const char *TileSetTitle = "Tileset";
+constexpr const char *LogTitle = "Log";
 constexpr const char *UnsavedTitle = "Unsaved changes";
 constexpr ImVec4 ErrorColor(1.f, 0.4f, 0.4f, 1.f);
 constexpr ImVec4 PlayColor(0.4f, 0.85f, 0.4f, 1.f);
@@ -54,11 +55,12 @@ static int CreateVkSurface(ImGuiViewport *viewport, ImU64 instance, const void *
 }
 
 StudioWindow::StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vfs,
-						   const leth::InputEvents &input, ProjectSession &session)
+						   const leth::InputEvents &input, ProjectSession &session,
+						   std::shared_ptr<LogSink> logSink)
 	: m_Window(window), m_Rhi(rhi), m_Vfs(vfs), m_Input(input), m_Session(session), m_AssetPanel(rhi, vfs),
 	  m_TileSetPanel(rhi, vfs, m_Document, m_Inspector), m_LayersPanel(m_Document, m_Inspector, m_TileSetPanel),
 	  m_ScenePanel(m_Document, m_Inspector, m_TileSetPanel),
-	  m_ViewportEditor(m_Document, m_ScenePanel, m_LayersPanel, m_TileSetPanel)
+	  m_ViewportEditor(m_Document, m_ScenePanel, m_LayersPanel, m_TileSetPanel), m_LogPanel(std::move(logSink))
 {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -174,6 +176,11 @@ void StudioWindow::Present()
 	m_LayersPanel.Draw(LayersTitle);
 	m_AssetPanel.DrawList(AssetListTitle);
 	m_TileSetPanel.Draw(TileSetTitle);
+
+	if (const ImGuiWindow *tileSetWindow = ImGui::FindWindowByName(TileSetTitle))
+		ImGui::SetNextWindowDockID(tileSetWindow->DockId, ImGuiCond_FirstUseEver);
+	m_LogPanel.Draw(LogTitle);
+
 	if (m_AssetPanel.DrawProperties(PropertiesTitle, m_Session.IsBusy()))
 		m_Session.Cook();
 	m_ScenePanel.DrawInspector(InspectorTitle);
