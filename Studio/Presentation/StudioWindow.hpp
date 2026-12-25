@@ -1,14 +1,23 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include <imgui.h>
 #include <vulkan/vulkan.h>
 
 #include <Lethian/Core/Platform/Input.hpp>
 
+#include "../Editor/Inspector.hpp"
+#include "../Editor/SceneDocument.hpp"
+#include "../Editor/ViewportEditor.hpp"
 #include "AssetPanel.hpp"
+#include "LayersPanel.hpp"
+#include "ScenePanel.hpp"
+#include "TileSetPanel.hpp"
 
 namespace leth
 {
@@ -45,6 +54,17 @@ private:
 	void DrawToolbar();
 	void DrawDockSpace();
 	void DrawViewport();
+	void DrawUnsavedPopup();
+
+	void HandleShortcuts();
+	void HandleAssetAction(const AssetAction &action);
+	void OpenScene(const std::string &path);
+	void CreateScene();
+	void SaveScene();
+	void CreateTileSet(const std::string &imagePath);
+	void Confirm(std::function<void()> action);
+	[[nodiscard]] std::vector<std::string> GetAssets(leth::PropertyHint hint) const;
+	[[nodiscard]] bool IsEditing() const;
 
 	void ResizeViewport(std::uint32_t width, std::uint32_t height);
 
@@ -57,11 +77,25 @@ private:
 
 	ProjectSession &m_Session;
 	AssetPanel m_AssetPanel;
+
+	SceneDocument m_Document;
+	Inspector m_Inspector;
+	TileSetPanel m_TileSetPanel;
+	LayersPanel m_LayersPanel;
+	ScenePanel m_ScenePanel;
+	ViewportEditor m_ViewportEditor;
+
+	std::string m_ScenePath;
+	std::string m_SaveError;
+	std::function<void()> m_PendingAction;
+
 	std::unique_ptr<leth::GameInstance> m_Game;
 
 	bool m_IsWin32Ready = false;
 	bool m_IsVulkanReady = false;
 	bool m_IsOpenRequested = false;
+	bool m_IsCloseConfirmed = false;
+	bool m_IsUnsavedPopupRequested = false;
 	bool m_IsPlayRequested = false;
 	bool m_IsPlaying = false;
 	bool m_IsViewportFocused = false;

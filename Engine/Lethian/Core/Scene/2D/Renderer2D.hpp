@@ -19,13 +19,14 @@ namespace leth
 		Renderer2D &operator=(const Renderer2D &) = delete;
 
 		void Begin(const Camera2D &camera);
-		void Draw(TextureHandle texture, const SpriteInstance &sprite, int layer = 0);
+		void Draw(TextureHandle texture, const SpriteInstance &sprite, int layer = 0, int order = 0);
 		void End();
 
 	private:
 		struct Entry
 		{
 			int layer;
+			int order;
 			TextureHandle texture;
 			SpriteInstance sprite;
 		};

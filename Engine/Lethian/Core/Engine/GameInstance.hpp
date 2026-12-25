@@ -25,6 +25,7 @@ namespace leth
 
 		void Update(float deltaTime);
 		void Draw();
+		void Draw(const Camera2D &camera);
 
 		void ChangeScene(std::string path);
 

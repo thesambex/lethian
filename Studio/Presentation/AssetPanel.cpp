@@ -1,21 +1,27 @@
-#include <Lethian/Core/Assets/TextureLoader.hpp>
-#include <Lethian/Core/Filesystem/VirtualFileSystem.hpp>
-#include <Lethian/Platforms/Vulkan/RHIDriver.hpp>
+#include <Lethian/Core/Assets/TileAssets.hpp>
 #include <Lethian/Platforms/Windows/WindowsStorage.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <string_view>
+#include <utility>
 
-#include <imgui_impl_vulkan.h>
+#include <imgui.h>
 
+#include "../Editor/Inspector.hpp"
 #include "AssetPanel.hpp"
 
 constexpr std::string_view AssetSettingsExtension = ".asset";
 constexpr const char *PlatformLabels[] = {"Windows", "Android", "iOS"};
 constexpr const char *CompressionLabels[] = {"None (RGBA8)", "BC1 (no alpha)", "BC3 (alpha)"};
+constexpr std::string_view SceneExtension = ".scene";
 
-AssetPanel::AssetPanel(leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vfs) : m_Rhi(rhi), m_Vfs(vfs)
+static bool IsOpenable(std::string_view path)
+{
+	return path.ends_with(SceneExtension) || path.ends_with(leth::TileAssets::TileSetExtension);
+}
+
+AssetPanel::AssetPanel(leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vfs) : m_Preview(rhi, vfs)
 {
 }
 
@@ -42,13 +48,12 @@ void AssetPanel::Refresh(const Project *project)
 
 void AssetPanel::Release()
 {
-	if (m_Texture != leth::TextureHandle::Invalid)
-		m_Rhi.DestroyTexture(m_Texture);
-	if (m_Preview != VK_NULL_HANDLE)
-		ImGui_ImplVulkan_RemoveTexture(m_Preview);
+	m_Preview.Release();
+}
 
-	m_Texture = leth::TextureHandle::Invalid;
-	m_Preview = VK_NULL_HANDLE;
+std::optional<AssetAction> AssetPanel::TakeAction()
+{
+	return std::exchange(m_Action, std::nullopt);
 }
 
 void AssetPanel::Select(const std::string &path)
@@ -75,23 +80,7 @@ void AssetPanel::Select(const std::string &path)
 	}
 
 	m_Asset = m_SavedAsset;
-	LoadPreview();
-}
-
-void AssetPanel::LoadPreview()
-{
-	auto texture = leth::TextureLoader::Load(m_Vfs, m_Selected);
-	if (!texture)
-		return;
-
-	m_PreviewSize = ImVec2(static_cast<float>(texture->width), static_cast<float>(texture->height));
-	m_CookedSize = texture->data.size();
-	texture->format = leth::ToUnorm(texture->format);
-
-	m_Texture = m_Rhi.CreateTexture(*texture);
-	if (m_Texture != leth::TextureHandle::Invalid)
-		m_Preview =
-			ImGui_ImplVulkan_AddTexture(m_Rhi.GetTextureView(m_Texture), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+	(void)m_Preview.Load(m_Selected);
 }
 
 void AssetPanel::DrawList(const char *title)
@@ -103,8 +92,20 @@ void AssetPanel::DrawList(const char *title)
 
 		for (const std::string &path : m_Assets)
 		{
-			if (ImGui::Selectable(path.c_str(), path == m_Selected) && path != m_Selected)
-				Select(path);
+			if (ImGui::Selectable(path.c_str(), path == m_Selected, ImGuiSelectableFlags_AllowDoubleClick))
+			{
+				if (path != m_Selected)
+					Select(path);
+				if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && IsOpenable(path))
+					m_Action = {.type = AssetAction::Type::Open, .path = path};
+			}
+
+			if (ImGui::BeginDragDropSource())
+			{
+				ImGui::SetDragDropPayload(Inspector::AssetPayload, path.data(), path.size());
+				ImGui::TextUnformatted(path.c_str());
+				ImGui::EndDragDropSource();
+			}
 		}
 	}
 
@@ -127,6 +128,11 @@ bool AssetPanel::DrawProperties(const char *title, bool isBusy)
 
 			if (IsImagePath(m_Selected))
 				isChanged = DrawImageProperties(isBusy);
+			else if (IsOpenable(m_Selected))
+			{
+				if (ImGui::Button("Open"))
+					m_Action = {.type = AssetAction::Type::Open, .path = m_Selected};
+			}
 			else
 				ImGui::TextDisabled("This asset has no properties.");
 		}
@@ -170,14 +176,18 @@ bool AssetPanel::DrawImageProperties(bool isBusy)
 	if (!m_Error.empty())
 		ImGui::TextWrapped("%s", m_Error.c_str());
 
-	if (m_Preview != VK_NULL_HANDLE)
+	if (m_Preview.IsValid())
 	{
-		ImGui::Text("%.0f x %.0f, %.1f KB", m_PreviewSize.x, m_PreviewSize.y, static_cast<double>(m_CookedSize) / 1024.0);
+		if (ImGui::Button("Create tileset / sprite sheet"))
+			m_Action = {.type = AssetAction::Type::CreateTileSet, .path = m_Selected};
 
-		float scale = ImGui::GetContentRegionAvail().x / m_PreviewSize.x;
+		const ImVec2 size = m_Preview.GetSize();
+		ImGui::Text("%.0f x %.0f, %.1f KB", size.x, size.y, static_cast<double>(m_Preview.GetByteCount()) / 1024.0);
+
+		float scale = ImGui::GetContentRegionAvail().x / size.x;
 		if (scale > 1.f)
 			scale = std::floor(scale);
-		ImGui::Image(reinterpret_cast<ImTextureID>(m_Preview), ImVec2(m_PreviewSize.x * scale, m_PreviewSize.y * scale));
+		ImGui::Image(m_Preview.GetId(), ImVec2(size.x * scale, size.y * scale));
 	}
 
 	return isSaved;

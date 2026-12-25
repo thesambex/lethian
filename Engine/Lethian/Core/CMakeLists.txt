@@ -61,6 +61,10 @@ set(ASSET_SRC
     Assets/TextureLoader.cpp
     Assets/Dds.hpp
     Assets/Dds.cpp
+    Assets/JsonText.hpp
+    Assets/TextureSources.hpp
+    Assets/TileAssets.hpp
+    Assets/TileAssets.cpp
     Assets/TiledLoader.hpp
     Assets/TiledLoader.cpp
     Assets/SceneLoader.hpp
@@ -95,6 +99,12 @@ if (MSVC)
     set_source_files_properties(Script/ScriptRuntime.cpp PROPERTIES COMPILE_OPTIONS /bigobj)
 endif ()
 
+set(REFLECTION_SRC
+    Reflection/Reflection.hpp
+    Reflection/Reflection.cpp)
+
+source_group("Core/Reflection" FILES ${REFLECTION_SRC})
+
 set(UTILS_SRC
     Utils/Logger.hpp
     Utils/Logger.cpp
@@ -104,6 +114,7 @@ set(UTILS_SRC
 source_group("Core/Utils" FILES ${UTILS_SRC})
 
 set(MATH_SRC
+    Math/Rect2D.hpp
     Math/Vector2.hpp
     Math/Vector3.hpp)
 
@@ -115,6 +126,7 @@ set(SCENE_2D
     Scene/2D/Scene2d.hpp
     Scene/2D/Scene2d.cpp
     Scene/2D/Components2D.hpp
+    Scene/2D/Components2D.cpp
     Scene/2D/Physics2D.hpp
     Scene/2D/Physics2D.cpp
     Scene/2D/Camera2D.hpp
@@ -157,6 +169,7 @@ if(ENABLE_DLL)
         ${PLATFORM_SRC}
         ${SCRIPT_SRC}
         ${ENGINE_SRC}
+        ${REFLECTION_SRC}
         ${UTILS_SRC}
         ${RHI_SRC}
         ${MATH_SRC}
@@ -174,6 +187,7 @@ else()
         ${PLATFORM_SRC}
         ${SCRIPT_SRC}
         ${ENGINE_SRC}
+        ${REFLECTION_SRC}
         ${UTILS_SRC}
         ${RHI_SRC}
         ${MATH_SRC}

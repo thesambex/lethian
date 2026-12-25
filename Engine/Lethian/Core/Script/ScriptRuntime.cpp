@@ -190,6 +190,28 @@ namespace
 			Get<leth::RigidBody2D>("body").velocity = velocity;
 		}
 
+		[[nodiscard]] std::string GetClip() const
+		{
+			return Get<leth::SpriteSheet2D>("sprite sheet").clip;
+		}
+
+		void SetClip(std::string clip)
+		{
+			Get<leth::SpriteSheet2D>("sprite sheet").Play(std::move(clip));
+		}
+
+		[[nodiscard]] std::uint32_t GetFrame() const
+		{
+			return Get<leth::SpriteSheet2D>("sprite sheet").GetFrame();
+		}
+
+		void SetFrame(std::uint32_t frame)
+		{
+			auto &sheet = Get<leth::SpriteSheet2D>("sprite sheet");
+			sheet.clip.clear();
+			sheet.frame = frame;
+		}
+
 	private:
 		template <typename Component> [[nodiscard]] Component &Get(const char *name) const
 		{
@@ -270,7 +292,9 @@ namespace
 			"Entity", sol::no_constructor, "position",
 			sol::property(&ScriptEntity::GetPosition, &ScriptEntity::SetPosition), "rotation",
 			sol::property(&ScriptEntity::GetRotation, &ScriptEntity::SetRotation), "velocity",
-			sol::property(&ScriptEntity::GetVelocity, &ScriptEntity::SetVelocity));
+			sol::property(&ScriptEntity::GetVelocity, &ScriptEntity::SetVelocity), "clip",
+			sol::property(&ScriptEntity::GetClip, &ScriptEntity::SetClip), "frame",
+			sol::property(&ScriptEntity::GetFrame, &ScriptEntity::SetFrame));
 
 		lua.new_usertype<leth::Camera2D>(
 			"Camera2D", sol::no_constructor, "position",

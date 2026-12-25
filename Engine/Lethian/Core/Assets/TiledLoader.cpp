@@ -11,10 +11,6 @@
 
 namespace
 {
-	constexpr std::uint32_t kFlipHorizontal = 0x80000000;
-	constexpr std::uint32_t kFlipVertical = 0x40000000;
-	constexpr std::uint32_t kFlipDiagonal = 0x20000000;
-	constexpr std::uint32_t kFlagsMask = 0xF0000000;
 	constexpr std::string_view kCollisionProperty = "collision";
 
 	std::string ResolvePath(std::string_view file, std::string_view relative)
@@ -55,6 +51,7 @@ namespace
 		const auto json = ReadJson(vfs, path);
 
 		leth::TileSet tileSet;
+		tileSet.path = path;
 		tileSet.tileWidth = json.at("tilewidth").get<std::uint32_t>();
 		tileSet.tileHeight = json.at("tileheight").get<std::uint32_t>();
 		tileSet.columns = json.at("columns").get<std::uint32_t>();
@@ -65,7 +62,7 @@ namespace
 		if (tileSet.tileWidth == 0 || tileSet.tileHeight == 0 || tileSet.columns == 0 || tileSet.tileCount == 0)
 			throw std::runtime_error("invalid tileset dimensions");
 
-		tileSet.imagePath = ResolvePath(path, json.at("image").get<std::string>());
+		tileSet.sources.albedo = ResolvePath(path, json.at("image").get<std::string>());
 
 		const std::uint64_t rows = (static_cast<std::uint64_t>(tileSet.tileCount) + tileSet.columns - 1) / tileSet.columns;
 		const auto extent = [&](std::uint64_t count, std::uint64_t size) {
@@ -75,11 +72,13 @@ namespace
 			extent(rows, tileSet.tileHeight) > json.at("imageheight").get<std::uint32_t>())
 			throw std::runtime_error("tileset does not fit its image");
 
-		tileSet.solidTiles.resize(tileSet.tileCount);
 		if (json.contains("tiles"))
 		{
 			for (const auto &tile : json.at("tiles"))
-				tileSet.solidTiles.at(tile.at("id").get<std::size_t>()) = IsCollidable(tile);
+			{
+				if (IsCollidable(tile))
+					tileSet.SetSolid(tile.at("id").get<std::uint32_t>(), true);
+			}
 		}
 
 		return tileSet;
@@ -92,6 +91,8 @@ namespace
 		layer.height = json.at("height").get<std::uint32_t>();
 		layer.name = json.value("name", std::string());
 		layer.opacity = json.value("opacity", 1.f);
+		layer.isVisible = json.value("visible", true);
+		layer.isSolid = IsCollidable(json);
 
 		const auto &data = json.at("data");
 		if (!data.is_array())
@@ -102,19 +103,13 @@ namespace
 		layer.tiles.reserve(data.size());
 		for (const auto &value : data)
 		{
-			const auto raw = value.get<std::uint32_t>();
-			const std::uint32_t gid = raw & ~kFlagsMask;
-
-			leth::Tile tile;
-			if (gid != 0)
+			leth::Tile tile = leth::UnpackTile(value.get<std::uint32_t>());
+			if (tile.id != 0)
 			{
-				if (gid < firstGid || gid - firstGid >= tileCount)
-					throw std::runtime_error("tile id out of range: " + std::to_string(gid));
+				if (tile.id < firstGid || tile.id - firstGid >= tileCount)
+					throw std::runtime_error("tile id out of range: " + std::to_string(tile.id));
 
-				tile.id = gid - firstGid + 1;
-				tile.isFlippedHorizontally = (raw & kFlipHorizontal) != 0;
-				tile.isFlippedVertically = (raw & kFlipVertical) != 0;
-				tile.isFlippedDiagonally = (raw & kFlipDiagonal) != 0;
+				tile.id = tile.id - firstGid + 1;
 			}
 			layer.tiles.push_back(tile);
 		}
@@ -136,6 +131,7 @@ namespace
 			throw std::runtime_error("exactly one external tileset is required");
 
 		leth::TileMap map;
+		map.path = path;
 		map.width = json.at("width").get<std::uint32_t>();
 		map.height = json.at("height").get<std::uint32_t>();
 		map.tileWidth = json.at("tilewidth").get<std::uint32_t>();
@@ -143,9 +139,12 @@ namespace
 		if (map.width == 0 || map.height == 0 || map.tileWidth == 0 || map.tileHeight == 0)
 			throw std::runtime_error("invalid map dimensions");
 
-		map.tileSet = ReadTileSet(vfs, ResolvePath(path, tileSets[0].at("source").get<std::string>()));
-		if (map.tileSet.tileWidth != map.tileWidth || map.tileSet.tileHeight != map.tileHeight)
+		const auto tileSet = std::make_shared<leth::TileSet>(
+			ReadTileSet(vfs, ResolvePath(path, tileSets[0].at("source").get<std::string>())));
+		if (tileSet->tileWidth != map.tileWidth || tileSet->tileHeight != map.tileHeight)
 			throw std::runtime_error("tileset and map tile sizes differ");
+
+		map.tileSets.push_back(tileSet);
 
 		const auto firstGid = tileSets[0].at("firstgid").get<std::uint32_t>();
 
@@ -159,20 +158,11 @@ namespace
 				continue;
 			}
 
-			leth::TileLayer tiles = ReadLayer(layer, firstGid, map.tileSet.tileCount);
+			leth::TileLayer tiles = ReadLayer(layer, firstGid, tileSet->tileCount);
 			if (tiles.width != map.width || tiles.height != map.height)
 				throw std::runtime_error("layer size does not match the map: " + tiles.name);
 
-			const bool isLayerSolid = IsCollidable(layer);
-			for (std::size_t i = 0; i < tiles.tiles.size(); ++i)
-			{
-				const std::uint32_t id = tiles.tiles[i].id;
-				if (id != 0 && (isLayerSolid || map.tileSet.solidTiles[id - 1]))
-					map.solidTiles[i] = true;
-			}
-
-			if (layer.value("visible", true))
-				map.layers.push_back(std::move(tiles));
+			map.layers.push_back(std::move(tiles));
 		}
 
 		return map;
@@ -181,6 +171,19 @@ namespace
 
 namespace leth
 {
+	std::optional<TileSet> TiledLoader::LoadTileSet(const VirtualFileSystem &vfs, std::string_view path)
+	{
+		try
+		{
+			return ReadTileSet(vfs, ResolvePath({}, path));
+		}
+		catch (const std::exception &error)
+		{
+			LETH_CORE_ERROR("[Tiled] Failed to load {}: {}", path, error.what());
+			return std::nullopt;
+		}
+	}
+
 	std::optional<TileMap> TiledLoader::Load(const VirtualFileSystem &vfs, std::string_view path)
 	{
 		try

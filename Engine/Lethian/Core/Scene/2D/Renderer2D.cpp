@@ -29,17 +29,17 @@ namespace leth
 		m_HalfView = {(renderSize.x * 0.5f + 1.f) * pixel, (renderSize.y * 0.5f + 1.f) * pixel};
 	}
 
-	void Renderer2D::Draw(TextureHandle texture, const SpriteInstance &sprite, int layer)
+	void Renderer2D::Draw(TextureHandle texture, const SpriteInstance &sprite, int layer, int order)
 	{
 		if (texture == TextureHandle::Invalid || !IsVisible(sprite))
 			return;
 
-		m_Entries.push_back({.layer = layer, .texture = texture, .sprite = sprite});
+		m_Entries.push_back({.layer = layer, .order = order, .texture = texture, .sprite = sprite});
 	}
 
 	void Renderer2D::End()
 	{
-		std::ranges::stable_sort(m_Entries, {}, [](const Entry &entry) { return std::tuple(entry.layer, entry.texture); });
+		std::ranges::stable_sort(m_Entries, {}, [](const Entry &entry) { return std::tuple(entry.layer, entry.order, entry.texture); });
 
 		m_Sprites.clear();
 		m_Batches.clear();

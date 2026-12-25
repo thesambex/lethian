@@ -4,6 +4,9 @@ find_package(Vulkan REQUIRED)
 FetchContent_Declare(dear_imgui GIT_REPOSITORY https://github.com/ocornut/imgui.git GIT_TAG v1.93.1-docking)
 FetchContent_MakeAvailable(dear_imgui)
 
+FetchContent_Declare(im_gizmo GIT_REPOSITORY https://github.com/CedricGuillemet/ImGuizmo.git GIT_TAG 1.10)
+FetchContent_MakeAvailable(im_gizmo)
+
 set(STUDIO_SRC
     Main.cpp
     GameFramework.hpp
@@ -21,19 +24,43 @@ set(PRESENTATION_SRC
     Presentation/StudioWindow.hpp
     Presentation/StudioWindow.cpp
     Presentation/AssetPanel.hpp
-    Presentation/AssetPanel.cpp)
+    Presentation/AssetPanel.cpp
+    Presentation/PreviewTexture.hpp
+    Presentation/PreviewTexture.cpp
+    Presentation/ScenePanel.hpp
+    Presentation/ScenePanel.cpp
+    Presentation/LayersPanel.hpp
+    Presentation/LayersPanel.cpp
+    Presentation/TileSetPanel.hpp
+    Presentation/TileSetPanel.cpp)
 
 source_group("Presentation" FILES ${PRESENTATION_SRC})
 
+set(EDITOR_SRC
+    Editor/SceneDocument.hpp
+    Editor/SceneDocument.cpp
+    Editor/Inspector.hpp
+    Editor/Inspector.cpp
+    Editor/DebugOverlay.hpp
+    Editor/DebugOverlay.cpp
+    Editor/ViewportEditor.hpp
+    Editor/ViewportEditor.cpp
+    Editor/ViewTransform.hpp
+    Editor/TileBrush.hpp)
+
+source_group("Editor" FILES ${EDITOR_SRC})
+
 file(GLOB IMGUI_CORE "${dear_imgui_SOURCE_DIR}/*.cpp")
-add_library(dear_imgui STATIC ${IMGUI_CORE} "${dear_imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp" "${dear_imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp")
-target_include_directories(dear_imgui PUBLIC "${dear_imgui_SOURCE_DIR}" "${dear_imgui_SOURCE_DIR}/backends")
+add_library(dear_imgui STATIC ${IMGUI_CORE} "${dear_imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp" "${dear_imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp" "${dear_imgui_SOURCE_DIR}/misc/cpp/imgui_stdlib.cpp")
+target_include_directories(dear_imgui PUBLIC "${dear_imgui_SOURCE_DIR}" "${dear_imgui_SOURCE_DIR}/backends" "${dear_imgui_SOURCE_DIR}/misc/cpp")
 target_link_libraries(dear_imgui PUBLIC Vulkan::Vulkan)
+target_link_libraries(imguizmo PUBLIC dear_imgui)
 
 add_executable(LethianStudio
     WIN32
     ${STUDIO_SRC}
-	${PRESENTATION_SRC}
+    ${PRESENTATION_SRC}
+    ${EDITOR_SRC}
 )
 
 target_include_directories(LethianStudio
@@ -52,7 +79,8 @@ target_link_libraries(LethianStudio
     leth-vulkan
     leth-cook
     nlohmann_json::nlohmann_json
-    dear_imgui)
+    dear_imgui
+    imguizmo)
 
 set(LETH_PROJECT_DIR "" CACHE PATH "Project opened by the Studio when debugging")
 if(LETH_PROJECT_DIR)

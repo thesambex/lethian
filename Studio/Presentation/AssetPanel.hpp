@@ -1,20 +1,31 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
-#include <imgui.h>
-#include <vulkan/vulkan.h>
-
 #include <ImageAsset.hpp>
-#include <Lethian/Core/RHI/Sprite.hpp>
 #include <Project.hpp>
+
+#include "PreviewTexture.hpp"
 
 namespace leth
 {
 	class VirtualFileSystem;
 	class VkRHIDriver;
 } // namespace leth
+
+struct AssetAction
+{
+	enum class Type
+	{
+		Open,
+		CreateTileSet
+	};
+
+	Type type = Type::Open;
+	std::string path;
+};
 
 class AssetPanel
 {
@@ -28,17 +39,20 @@ public:
 	void Release();
 
 	void DrawList(const char *title);
+	[[nodiscard]] std::optional<AssetAction> TakeAction();
+
+	[[nodiscard]] const std::vector<std::string> &GetAssets() const
+	{
+		return m_Assets;
+	}
+
 	[[nodiscard]] bool DrawProperties(const char *title, bool isBusy);
 
 private:
 	void Select(const std::string &path);
-	void LoadPreview();
 	[[nodiscard]] bool DrawImageProperties(bool isBusy);
 
 private:
-	leth::VkRHIDriver &m_Rhi;
-	const leth::VirtualFileSystem &m_Vfs;
-
 	std::filesystem::path m_DataDir;
 	std::vector<std::string> m_Assets;
 
@@ -47,8 +61,6 @@ private:
 	ImageAsset m_SavedAsset;
 	ImageAsset m_Asset;
 
-	leth::TextureHandle m_Texture = leth::TextureHandle::Invalid;
-	VkDescriptorSet m_Preview = VK_NULL_HANDLE;
-	ImVec2 m_PreviewSize{};
-	std::size_t m_CookedSize = 0;
+	PreviewTexture m_Preview;
+	std::optional<AssetAction> m_Action;
 };

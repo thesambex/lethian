@@ -49,6 +49,12 @@ namespace leth
 			m_Scene->Draw(m_Renderer);
 	}
 
+	void GameInstance::Draw(const Camera2D &camera)
+	{
+		if (m_Scene)
+			m_Scene->Draw(m_Renderer, camera);
+	}
+
 	void GameInstance::ChangeScene(std::string path)
 	{
 		m_NextScene = std::move(path);

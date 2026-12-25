@@ -92,7 +92,10 @@ namespace leth
 
 		for (const auto [entity, transform, tileMap] :
 			 m_Registry.view<const Transform2D, const TileMap2D>(entt::exclude<PhysicsBody>).each())
-			CreateTileBody(entity, transform, *tileMap.map);
+		{
+			if (tileMap.map)
+				CreateTileBody(entity, transform, *tileMap.map);
+		}
 	}
 
 	void Physics2D::CreateBoxBody(entt::entity entity, const Transform2D &transform, const BoxCollider2D &collider)
@@ -137,51 +140,12 @@ namespace leth
 		shapeDef.enableContactEvents = true;
 
 		const b2BodyId id = b2CreateBody(m_World, &bodyDef);
-		const auto tileWidth = static_cast<float>(map.tileWidth);
-		const auto tileHeight = static_cast<float>(map.tileHeight);
-
-		std::vector<bool> pending = map.solidTiles;
-		const auto isPending = [&](std::uint32_t x, std::uint32_t y) {
-			return pending[static_cast<std::size_t>(y) * map.width + x];
-		};
-
-		for (std::uint32_t y = 0; y < map.height && !pending.empty(); ++y)
+		for (const Rect2D &collider : map.GetColliders())
 		{
-			for (std::uint32_t x = 0; x < map.width; ++x)
-			{
-				if (!isPending(x, y))
-					continue;
-
-				std::uint32_t endX = x + 1;
-				while (endX < map.width && isPending(endX, y))
-					++endX;
-
-				const auto isRowPending = [&](std::uint32_t row) {
-					for (std::uint32_t column = x; column < endX; ++column)
-					{
-						if (!isPending(column, row))
-							return false;
-					}
-					return true;
-				};
-
-				std::uint32_t endY = y + 1;
-				while (endY < map.height && isRowPending(endY))
-					++endY;
-
-				for (std::uint32_t row = y; row < endY; ++row)
-				{
-					for (std::uint32_t column = x; column < endX; ++column)
-						pending[static_cast<std::size_t>(row) * map.width + column] = false;
-				}
-
-				const b2Vec2 half{static_cast<float>(endX - x) * tileWidth * 0.5f,
-								  static_cast<float>(endY - y) * tileHeight * 0.5f};
-				const b2Vec2 center{static_cast<float>(x) * tileWidth + half.x,
-									static_cast<float>(y) * tileHeight + half.y};
-				const b2Polygon box = b2MakeOffsetBox(half.x, half.y, center, b2Rot_identity);
-				b2CreatePolygonShape(id, &shapeDef, &box);
-			}
+			const b2Vec2 half{collider.size.x * 0.5f, collider.size.y * 0.5f};
+			const b2Vec2 center{collider.position.x + half.x, collider.position.y + half.y};
+			const b2Polygon box = b2MakeOffsetBox(half.x, half.y, center, b2Rot_identity);
+			b2CreatePolygonShape(id, &shapeDef, &box);
 		}
 
 		m_Registry.emplace<PhysicsBody>(entity, id, transform.position, 0.f);
