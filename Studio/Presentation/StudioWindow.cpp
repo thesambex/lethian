@@ -1,5 +1,6 @@
 #include <Lethian/Platforms/Windows/Window.hpp>
 #include <Lethian/Platforms/Vulkan/RHIDriver.hpp>
+#include <Lethian/Core/Engine/GameInstance.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 
 #include <imgui_internal.h>
@@ -13,10 +14,13 @@
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 constexpr const char *ViewportTitle = "Viewport";
-constexpr const char *TestPanelTitle = "Test Panel";
-constexpr const char *AssetPanelTitle = "Assets";
+constexpr const char *AssetListTitle = "Assets";
+constexpr const char *PropertiesTitle = "Properties";
 constexpr ImVec4 ErrorColor(1.f, 0.4f, 0.4f, 1.f);
-constexpr float TestPanelRatio = 0.22f;
+constexpr ImVec4 PlayColor(0.4f, 0.85f, 0.4f, 1.f);
+constexpr float PropertiesRatio = 0.22f;
+constexpr float AssetListRatio = 0.25f;
+constexpr float PlayButtonWidth = 40.f;
 constexpr std::uint32_t TexturePoolSize = 64;
 
 static int CreateVkSurface(ImGuiViewport *viewport, ImU64 instance, const void *allocator, ImU64 *surface)
@@ -117,20 +121,21 @@ void StudioWindow::Present()
 
 	UpdateProject();
 
+	if (m_Game)
+		m_Game->Update(ImGui::GetIO().DeltaTime);
+
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
 
 	DrawMenuBar();
+	DrawToolbar();
 	DrawDockSpace();
 	DrawViewport();
-	DrawTestPanel();
 
-	if (m_AssetPanel.Draw(AssetPanelTitle, m_Session.IsBusy()))
+	m_AssetPanel.DrawList(AssetListTitle);
+	if (m_AssetPanel.DrawProperties(PropertiesTitle, m_Session.IsBusy()))
 		m_Session.Cook();
-
-	if (m_IsDemoVisible)
-		ImGui::ShowDemoWindow(&m_IsDemoVisible);
 
 	ImGui::Render();
 }
@@ -143,7 +148,10 @@ void StudioWindow::UpdateProject()
 
 		const auto path = ShowOpenProjectDialog(m_Window.GetHandle().window);
 		if (path && m_Session.Open(*path))
+		{
+			m_Game.reset();
 			ShowProject();
+		}
 	}
 
 	if (!m_Session.Update())
@@ -201,10 +209,60 @@ void StudioWindow::DrawMenuBar()
 	ImGui::EndMainMenuBar();
 }
 
+void StudioWindow::TogglePlay()
+{
+	if (m_Game)
+		m_Game.reset();
+	else
+		m_Game = std::make_unique<leth::GameInstance>();
+}
+
+void StudioWindow::DrawToolbar()
+{
+	const ImGuiStyle &style = ImGui::GetStyle();
+	const float height = ImGui::GetFrameHeight() + style.WindowPadding.y * 2.f;
+	constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
+
+	if (ImGui::BeginViewportSideBar("##Toolbar", ImGui::GetMainViewport(), ImGuiDir_Up, height, flags))
+	{
+		const bool isPlaying = m_Game != nullptr;
+
+		ImGui::SetCursorPosX((ImGui::GetWindowWidth() - PlayButtonWidth) * 0.5f);
+		ImGui::BeginDisabled(!isPlaying && (!m_Session.GetProject() || m_Session.IsBusy()));
+		if (ImGui::Button("##Play", ImVec2(PlayButtonWidth, 0.f)))
+			TogglePlay();
+
+		const ImVec2 min = ImGui::GetItemRectMin();
+		const ImVec2 max = ImGui::GetItemRectMax();
+		const ImVec2 center((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f);
+		const float radius = ImGui::GetFontSize() * 0.4f;
+		ImDrawList *drawList = ImGui::GetWindowDrawList();
+
+		if (isPlaying)
+			drawList->AddRectFilled(ImVec2(center.x - radius, center.y - radius),
+									ImVec2(center.x + radius, center.y + radius), ImGui::GetColorU32(ErrorColor));
+		else
+			drawList->AddTriangleFilled(ImVec2(center.x - radius, center.y - radius),
+										ImVec2(center.x + radius, center.y),
+										ImVec2(center.x - radius, center.y + radius), ImGui::GetColorU32(PlayColor));
+		ImGui::EndDisabled();
+
+		ImGui::SetItemTooltip(isPlaying ? "Stop" : "Play");
+
+		if (m_Game)
+		{
+			ImGui::SameLine();
+			ImGui::Text("Playing %.1f s", m_Game->GetElapsedTime());
+		}
+	}
+
+	ImGui::End();
+}
+
 void StudioWindow::DrawDockSpace()
 {
 	const ImGuiViewport *mainViewport = ImGui::GetMainViewport();
-	const ImGuiID dockSpaceId = ImGui::GetID("StudioDockSpace");
+	const ImGuiID dockSpaceId = ImGui::GetID("StudioLayout");
 
 	if (!ImGui::DockBuilderGetNode(dockSpaceId))
 	{
@@ -212,10 +270,13 @@ void StudioWindow::DrawDockSpace()
 		ImGui::DockBuilderSetNodeSize(dockSpaceId, mainViewport->WorkSize);
 
 		ImGuiID centerId = dockSpaceId;
-		const ImGuiID sideId = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Left, TestPanelRatio, nullptr, &centerId);
+		const ImGuiID propertiesId =
+			ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Right, PropertiesRatio, nullptr, &centerId);
+		const ImGuiID assetListId =
+			ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Down, AssetListRatio, nullptr, &centerId);
 
-		ImGui::DockBuilderDockWindow(AssetPanelTitle, sideId);
-		ImGui::DockBuilderDockWindow(TestPanelTitle, sideId);
+		ImGui::DockBuilderDockWindow(PropertiesTitle, propertiesId);
+		ImGui::DockBuilderDockWindow(AssetListTitle, assetListId);
 		ImGui::DockBuilderDockWindow(ViewportTitle, centerId);
 		ImGui::DockBuilderFinish(dockSpaceId);
 	}
@@ -241,27 +302,6 @@ void StudioWindow::DrawViewport()
 				ImGui::Image(reinterpret_cast<ImTextureID>(m_ViewportTexture),
 							 ImVec2(static_cast<float>(m_ViewportWidth), static_cast<float>(m_ViewportHeight)));
 		}
-	}
-
-	ImGui::End();
-}
-
-void StudioWindow::DrawTestPanel()
-{
-	if (ImGui::Begin(TestPanelTitle))
-	{
-		ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
-		ImGui::Text("Viewport: %u x %u", m_ViewportWidth, m_ViewportHeight);
-		ImGui::Separator();
-
-		if (ImGui::Button("Click"))
-			++m_ClickCount;
-
-		ImGui::SameLine();
-		ImGui::Text("Clicks: %d", m_ClickCount);
-
-		ImGui::SliderFloat("Slider", &m_SliderValue, 0.f, 1.f);
-		ImGui::Checkbox("ImGui Demo", &m_IsDemoVisible);
 	}
 
 	ImGui::End();

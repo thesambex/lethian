@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 #include <imgui.h>
 #include <vulkan/vulkan.h>
@@ -12,6 +13,7 @@ namespace leth
 	class Window;
 	class VkRHIDriver;
 	class VirtualFileSystem;
+	class GameInstance;
 } // namespace leth
 
 class ProjectSession;
@@ -33,10 +35,12 @@ private:
 	void UpdateProject();
 	void ShowProject();
 
+	void TogglePlay();
+
 	void DrawMenuBar();
+	void DrawToolbar();
 	void DrawDockSpace();
 	void DrawViewport();
-	void DrawTestPanel();
 
 	void ResizeViewport(std::uint32_t width, std::uint32_t height);
 
@@ -46,14 +50,11 @@ private:
 
 	ProjectSession &m_Session;
 	AssetPanel m_AssetPanel;
+	std::unique_ptr<leth::GameInstance> m_Game;
 
 	bool m_IsWin32Ready = false;
 	bool m_IsVulkanReady = false;
-	bool m_IsDemoVisible = false;
 	bool m_IsOpenRequested = false;
-
-	int m_ClickCount = 0;
-	float m_SliderValue = 0.5f;
 
 	std::uint32_t m_ViewportWidth = 0;
 	std::uint32_t m_ViewportHeight = 0;

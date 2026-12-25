@@ -5,12 +5,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include <imgui_impl_vulkan.h>
 
 #include "AssetPanel.hpp"
 
-constexpr float ImageListHeight = 160.f;
+constexpr std::string_view AssetSettingsExtension = ".asset";
 constexpr const char *PlatformLabels[] = {"Windows", "Android", "iOS"};
 constexpr const char *CompressionLabels[] = {"None (RGBA8)", "BC1 (no alpha)", "BC3 (alpha)"};
 
@@ -20,7 +21,7 @@ AssetPanel::AssetPanel(leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vf
 
 void AssetPanel::Refresh(const Project *project)
 {
-	m_Images.clear();
+	m_Assets.clear();
 	if (!project)
 		return;
 
@@ -31,11 +32,11 @@ void AssetPanel::Refresh(const Project *project)
 	}
 
 	if (const auto source = leth::WindowsStorage().OpenDirectory(m_DataDir))
-		m_Images = source->GetPaths();
-	std::erase_if(m_Images, [](const std::string &path) { return !IsImagePath(path); });
-	std::ranges::sort(m_Images);
+		m_Assets = source->GetPaths();
+	std::erase_if(m_Assets, [](const std::string &path) { return path.ends_with(AssetSettingsExtension); });
+	std::ranges::sort(m_Assets);
 
-	const bool isSelectionValid = std::ranges::find(m_Images, m_Selected) != m_Images.end();
+	const bool isSelectionValid = std::ranges::find(m_Assets, m_Selected) != m_Assets.end();
 	Select(isSelectionValid ? m_Selected : std::string());
 }
 
@@ -60,7 +61,7 @@ void AssetPanel::Select(const std::string &path)
 	m_Asset = {};
 	m_SavedAsset = {};
 
-	if (m_Selected.empty())
+	if (!IsImagePath(m_Selected))
 		return;
 
 	try
@@ -93,35 +94,49 @@ void AssetPanel::LoadPreview()
 			ImGui_ImplVulkan_AddTexture(m_Rhi.GetTextureView(m_Texture), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
-bool AssetPanel::Draw(const char *title, bool isBusy)
+void AssetPanel::DrawList(const char *title)
+{
+	if (ImGui::Begin(title))
+	{
+		if (m_Assets.empty())
+			ImGui::TextDisabled("No assets in the project.");
+
+		for (const std::string &path : m_Assets)
+		{
+			if (ImGui::Selectable(path.c_str(), path == m_Selected) && path != m_Selected)
+				Select(path);
+		}
+	}
+
+	ImGui::End();
+}
+
+bool AssetPanel::DrawProperties(const char *title, bool isBusy)
 {
 	bool isChanged = false;
 
 	if (ImGui::Begin(title))
 	{
-		if (m_Images.empty())
-			ImGui::TextDisabled("No images in the project.");
-
-		if (!m_Images.empty() && ImGui::BeginChild("Images", ImVec2(0.f, ImageListHeight), ImGuiChildFlags_Borders))
+		if (m_Selected.empty())
 		{
-			for (const std::string &path : m_Images)
-			{
-				if (ImGui::Selectable(path.c_str(), path == m_Selected) && path != m_Selected)
-					Select(path);
-			}
+			ImGui::TextDisabled("Select an asset.");
 		}
-		if (!m_Images.empty())
-			ImGui::EndChild();
+		else
+		{
+			ImGui::TextWrapped("%s", m_Selected.c_str());
 
-		if (!m_Selected.empty())
-			isChanged = DrawInspector(isBusy);
+			if (IsImagePath(m_Selected))
+				isChanged = DrawImageProperties(isBusy);
+			else
+				ImGui::TextDisabled("This asset has no properties.");
+		}
 	}
 
 	ImGui::End();
 	return isChanged;
 }
 
-bool AssetPanel::DrawInspector(bool isBusy)
+bool AssetPanel::DrawImageProperties(bool isBusy)
 {
 	ImGui::SeparatorText("Compression");
 	for (const TargetPlatform platform : kTargetPlatforms)

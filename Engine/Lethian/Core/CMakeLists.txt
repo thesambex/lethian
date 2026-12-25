@@ -7,6 +7,16 @@ FetchContent_Declare(
 set(SPDLOG_INSTALL ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(spdlog)
 
+FetchContent_Declare(
+    EnTT
+    GIT_REPOSITORY https://github.com/skypjack/entt.git
+    GIT_TAG v4.0.0
+    GIT_SHALLOW TRUE
+    SYSTEM
+)
+
+FetchContent_MakeAvailable(EnTT)
+
 set(CORE_SRC
     CoreApi.hpp
     Defines.hpp)
@@ -32,7 +42,9 @@ set(ENGINE_SRC
     Engine/EngineFramework.hpp
     Engine/EngineFramework.cpp
     Engine/GameMetaLoader.hpp
-    Engine/GameMetaLoader.cpp)
+    Engine/GameMetaLoader.cpp
+    Engine/GameInstance.hpp
+    Engine/GameInstance.cpp)
 
 source_group("Core/Engine" FILES ${ENGINE_SRC})
 
@@ -127,4 +139,4 @@ target_include_directories(leth-core
 
 target_link_libraries(leth-core
     PUBLIC spdlog::spdlog
-    PRIVATE liblz4 nlohmann_json::nlohmann_json)
+    PRIVATE liblz4 nlohmann_json::nlohmann_json EnTT::EnTT)

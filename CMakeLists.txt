@@ -34,5 +34,4 @@ set_target_properties(liblz4 PROPERTIES
 
 add_subdirectory(Engine)
 add_subdirectory(Studio)
-add_subdirectory(Runtime)
 add_subdirectory(Tools)

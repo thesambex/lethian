@@ -27,19 +27,20 @@ public:
 	void Refresh(const Project *project);
 	void Release();
 
-	[[nodiscard]] bool Draw(const char *title, bool isBusy);
+	void DrawList(const char *title);
+	[[nodiscard]] bool DrawProperties(const char *title, bool isBusy);
 
 private:
 	void Select(const std::string &path);
 	void LoadPreview();
-	[[nodiscard]] bool DrawInspector(bool isBusy);
+	[[nodiscard]] bool DrawImageProperties(bool isBusy);
 
 private:
 	leth::VkRHIDriver &m_Rhi;
 	const leth::VirtualFileSystem &m_Vfs;
 
 	std::filesystem::path m_DataDir;
-	std::vector<std::string> m_Images;
+	std::vector<std::string> m_Assets;
 
 	std::string m_Selected;
 	std::string m_Error;
