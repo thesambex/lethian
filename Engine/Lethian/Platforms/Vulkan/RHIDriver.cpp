@@ -453,7 +453,7 @@ namespace leth
 				VK_MAKE_API_VERSION(0, engineInfo.majorVersion, engineInfo.minorVersion, engineInfo.versionPatch),
 			.pEngineName = "Lethian",
 			.engineVersion = VK_MAKE_API_VERSION(0, LETH_VERSION_MAJOR, LETH_VERSION_MINOR, LETH_VERSION_PATCH),
-			.apiVersion = VK_API_VERSION_1_4};
+			.apiVersion = MaxApiVersion};
 
 		VkInstanceCreateInfo createInfo = {
 			.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
