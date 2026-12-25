@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "Presentation/StudioWindow.hpp"
 #include "GameFramework.hpp"
 
 GameFramework::GameFramework(const leth::GameMeta &meta) : leth::AEngineFramework(meta)
@@ -15,8 +16,13 @@ GameFramework::GameFramework(const leth::GameMeta &meta) : leth::AEngineFramewor
 
 	RegisterAssets();
 
-	display = std::make_unique<leth::Window>("Lethian Studio");
-	rhi = std::make_unique<leth::VkRHIDriver>(display.get());
+	auto window = std::make_unique<leth::Window>("Lethian Studio");
+	auto driver = std::make_unique<leth::VkRHIDriver>(window.get());
+
+	m_MainWindow = std::make_unique<StudioWindow>(*window, *driver);
+
+	display = std::move(window);
+	rhi = std::move(driver);
 }
 
 GameFramework::~GameFramework()
@@ -25,10 +31,13 @@ GameFramework::~GameFramework()
 
 void GameFramework::OnStart()
 {
+	if (!m_MainWindow->Initialize())
+		LETH_LOG_CRITICAL("[Studio] Editor interface is unavailable.");
 }
 
 void GameFramework::OnUpdate()
 {
+	m_MainWindow->Present();
 }
 
 void GameFramework::OnShutdown()
@@ -37,5 +46,4 @@ void GameFramework::OnShutdown()
 
 void GameFramework::RegisterAssets()
 {
-
 }

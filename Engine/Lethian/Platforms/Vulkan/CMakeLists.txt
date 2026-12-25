@@ -10,8 +10,12 @@ set(VULKAN_SRC
     Swapchain.cpp
 	Pipeline.hpp
 	Pipeline.cpp
+	Buffer.hpp
+	Buffer.cpp
 	CommandBuffer.hpp
-	CommandBuffer.cpp)
+	CommandBuffer.cpp
+	ViewportTarget.hpp
+	ViewportTarget.cpp)
 
 source_group("Vulkan" FILES ${VULKAN_SRC})
 

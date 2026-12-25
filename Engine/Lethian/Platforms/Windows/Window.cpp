@@ -66,6 +66,11 @@ namespace leth
 
 	LRESULT Window::HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 	{
+#if ENV_EDITOR
+		if (m_MessageHook && m_MessageHook(hwnd, msg, wParam, lParam))
+			return TRUE;
+#endif // ENV_EDITOR
+
 		switch (msg)
 		{
 		case WM_SIZE:

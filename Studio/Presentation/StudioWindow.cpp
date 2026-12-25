@@ -1,0 +1,206 @@
+#include <Lethian/Platforms/Windows/Window.hpp>
+#include <Lethian/Platforms/Vulkan/RHIDriver.hpp>
+#include <Lethian/Core/Utils/Logger.hpp>
+
+#include <imgui_internal.h>
+#include <imgui_impl_vulkan.h>
+#include <imgui_impl_win32.h>
+
+#include "StudioWindow.hpp"
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+constexpr const char *ViewportTitle = "Viewport";
+constexpr const char *TestPanelTitle = "Test Panel";
+constexpr float TestPanelRatio = 0.22f;
+constexpr std::uint32_t TexturePoolSize = 64;
+
+static int CreateVkSurface(ImGuiViewport *viewport, ImU64 instance, const void *allocator, ImU64 *surface)
+{
+	const VkWin32SurfaceCreateInfoKHR createInfo{.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR,
+												 .hinstance = GetModuleHandle(nullptr),
+												 .hwnd = static_cast<HWND>(viewport->PlatformHandleRaw)};
+
+	return vkCreateWin32SurfaceKHR(reinterpret_cast<VkInstance>(instance), &createInfo,
+								   static_cast<const VkAllocationCallbacks *>(allocator),
+								   reinterpret_cast<VkSurfaceKHR *>(surface));
+}
+
+StudioWindow::StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi) : m_Window(window), m_Rhi(rhi)
+{
+	IMGUI_CHECKVERSION();
+	ImGui::CreateContext();
+	ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+	ImGui::StyleColorsDark();
+}
+
+StudioWindow::~StudioWindow()
+{
+	m_Window.SetMessageHook(nullptr);
+	m_Rhi.SetOverlayCallback(nullptr);
+
+	if (m_IsVulkanReady)
+	{
+		vkDeviceWaitIdle(m_Rhi.GetEditorContext().device);
+
+		if (m_ViewportTexture != VK_NULL_HANDLE)
+			ImGui_ImplVulkan_RemoveTexture(m_ViewportTexture);
+
+		ImGui_ImplVulkan_Shutdown();
+	}
+
+	if (m_IsWin32Ready)
+		ImGui_ImplWin32_Shutdown();
+
+	ImGui::DestroyContext();
+}
+
+bool StudioWindow::Initialize()
+{
+	m_IsWin32Ready = ImGui_ImplWin32_Init(m_Window.GetHandle().window);
+	if (!m_IsWin32Ready)
+	{
+		LETH_LOG_CRITICAL("[Studio] Failed to initialize the ImGui Win32 backend.");
+		return false;
+	}
+
+	ImGui::GetPlatformIO().Platform_CreateVkSurface = CreateVkSurface;
+
+	const leth::VkEditorContext context = m_Rhi.GetEditorContext();
+
+	ImGui_ImplVulkan_InitInfo initInfo{};
+	initInfo.ApiVersion = VK_API_VERSION_1_3;
+	initInfo.Instance = context.instance;
+	initInfo.PhysicalDevice = context.physicalDevice;
+	initInfo.Device = context.device;
+	initInfo.QueueFamily = context.graphicsFamily;
+	initInfo.Queue = context.graphicsQueue;
+	initInfo.DescriptorPoolSize = TexturePoolSize;
+	initInfo.MinImageCount = context.imageCount;
+	initInfo.ImageCount = context.imageCount;
+	initInfo.UseDynamicRendering = true;
+	initInfo.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
+	initInfo.PipelineInfoMain.PipelineRenderingCreateInfo = {.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
+															 .colorAttachmentCount = 1,
+															 .pColorAttachmentFormats = &context.colorFormat};
+
+	m_IsVulkanReady = ImGui_ImplVulkan_Init(&initInfo);
+	if (!m_IsVulkanReady)
+	{
+		LETH_LOG_CRITICAL("[Studio] Failed to initialize the ImGui Vulkan backend.");
+		return false;
+	}
+
+	m_Window.SetMessageHook([](HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+		return ImGui_ImplWin32_WndProcHandler(hwnd, msg, wParam, lParam) != 0;
+	});
+
+	m_Rhi.SetOverlayCallback([](VkCommandBuffer cmds) { ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmds); });
+
+	return true;
+}
+
+void StudioWindow::Present()
+{
+	if (!m_IsVulkanReady)
+		return;
+
+	ImGui_ImplVulkan_NewFrame();
+	ImGui_ImplWin32_NewFrame();
+	ImGui::NewFrame();
+
+	DrawDockSpace();
+	DrawViewport();
+	DrawTestPanel();
+
+	if (m_IsDemoVisible)
+		ImGui::ShowDemoWindow(&m_IsDemoVisible);
+
+	ImGui::Render();
+}
+
+void StudioWindow::DrawDockSpace()
+{
+	const ImGuiViewport *mainViewport = ImGui::GetMainViewport();
+	const ImGuiID dockSpaceId = ImGui::GetID("StudioDockSpace");
+
+	if (!ImGui::DockBuilderGetNode(dockSpaceId))
+	{
+		ImGui::DockBuilderAddNode(dockSpaceId, ImGuiDockNodeFlags_DockSpace);
+		ImGui::DockBuilderSetNodeSize(dockSpaceId, mainViewport->WorkSize);
+
+		ImGuiID centerId = dockSpaceId;
+		const ImGuiID sideId = ImGui::DockBuilderSplitNode(centerId, ImGuiDir_Left, TestPanelRatio, nullptr, &centerId);
+
+		ImGui::DockBuilderDockWindow(TestPanelTitle, sideId);
+		ImGui::DockBuilderDockWindow(ViewportTitle, centerId);
+		ImGui::DockBuilderFinish(dockSpaceId);
+	}
+
+	ImGui::DockSpaceOverViewport(dockSpaceId, mainViewport);
+}
+
+void StudioWindow::DrawViewport()
+{
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
+	const bool isVisible = ImGui::Begin(ViewportTitle, nullptr, ImGuiWindowFlags_NoScrollbar);
+	ImGui::PopStyleVar();
+
+	if (isVisible)
+	{
+		const ImVec2 available = ImGui::GetContentRegionAvail();
+
+		if (available.x >= 1.f && available.y >= 1.f)
+		{
+			ResizeViewport(static_cast<std::uint32_t>(available.x), static_cast<std::uint32_t>(available.y));
+
+			if (m_ViewportTexture != VK_NULL_HANDLE)
+				ImGui::Image(reinterpret_cast<ImTextureID>(m_ViewportTexture),
+							 ImVec2(static_cast<float>(m_ViewportWidth), static_cast<float>(m_ViewportHeight)));
+		}
+	}
+
+	ImGui::End();
+}
+
+void StudioWindow::DrawTestPanel()
+{
+	if (ImGui::Begin(TestPanelTitle))
+	{
+		ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
+		ImGui::Text("Viewport: %u x %u", m_ViewportWidth, m_ViewportHeight);
+		ImGui::Separator();
+
+		if (ImGui::Button("Click"))
+			++m_ClickCount;
+
+		ImGui::SameLine();
+		ImGui::Text("Clicks: %d", m_ClickCount);
+
+		ImGui::SliderFloat("Slider", &m_SliderValue, 0.f, 1.f);
+		ImGui::Checkbox("ImGui Demo", &m_IsDemoVisible);
+	}
+
+	ImGui::End();
+}
+
+void StudioWindow::ResizeViewport(std::uint32_t width, std::uint32_t height)
+{
+	if (width == m_ViewportWidth && height == m_ViewportHeight)
+		return;
+
+	m_ViewportWidth = width;
+	m_ViewportHeight = height;
+
+	const bool isResized = m_Rhi.ResizeViewport(width, height);
+
+	if (m_ViewportTexture != VK_NULL_HANDLE)
+	{
+		ImGui_ImplVulkan_RemoveTexture(m_ViewportTexture);
+		m_ViewportTexture = VK_NULL_HANDLE;
+	}
+
+	if (isResized)
+		m_ViewportTexture =
+			ImGui_ImplVulkan_AddTexture(m_Rhi.GetViewportImageView(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}

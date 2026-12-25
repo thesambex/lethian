@@ -62,27 +62,12 @@ namespace leth
 													   .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
 													   .commandBufferCount = 1};
 
-		const VkSemaphoreTypeCreateInfo semaphoreTypeInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
-														  .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE,
-														  .initialValue = MaxFramesInFlight};
-
-		const VkSemaphoreCreateInfo timelineCreateInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
-													   .pNext = &semaphoreTypeInfo};
-
 		const VkSemaphoreCreateInfo smphCreateInfo{
 			.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
 		};
 
 		const VkFenceCreateInfo fenceCreateInfo{.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
 												.flags = VK_FENCE_CREATE_SIGNALED_BIT};
-
-		if (const VkResult result =
-				vkCreateSemaphore(m_LogicalDevice, &timelineCreateInfo, nullptr, &m_TimelineSemaphore);
-			result != VK_SUCCESS)
-		{
-			LETH_CORE_CRITICAL("[Vulkan] Failed to create timeline semaphore: {}", string_VkResult(result));
-			return false;
-		}
 
 		for (FrameResources &res : m_FrameResources)
 		{
@@ -133,12 +118,6 @@ namespace leth
 				vkDestroyFence(m_LogicalDevice, res.fence, nullptr);
 				res.fence = VK_NULL_HANDLE;
 			}
-		}
-
-		if (m_TimelineSemaphore != VK_NULL_HANDLE)
-		{
-			vkDestroySemaphore(m_LogicalDevice, m_TimelineSemaphore, nullptr);
-			m_TimelineSemaphore = VK_NULL_HANDLE;
 		}
 	}
 

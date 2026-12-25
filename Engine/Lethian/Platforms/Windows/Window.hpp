@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 
+#include <Lethian/Core/Defines.hpp>
 #include <Lethian/Core/Platform/Display.hpp>
 
 #include "WindowsApi.hpp"
@@ -26,8 +27,21 @@ namespace leth
 			return static_cast<int>(m_Msg.wParam);
 		}
 
+#if ENV_EDITOR
+		using MessageHook = std::function<bool(HWND, UINT, WPARAM, LPARAM)>;
+
+		void SetMessageHook(MessageHook hook)
+		{
+			m_MessageHook = std::move(hook);
+		}
+#endif // ENV_EDITOR
+
 	private:
 		std::string_view m_Title;
+
+#if ENV_EDITOR
+		MessageHook m_MessageHook;
+#endif // ENV_EDITOR
 
 		bool m_IsInSizeMove = false;
 

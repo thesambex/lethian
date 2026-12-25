@@ -104,6 +104,10 @@ namespace leth
 
 		physicalDevice = selected->device;
 		m_QueueFamilies = queueFamilyIndices;
+		m_ApiVersion = selected->apiVersion;
+
+		LETH_CORE_INFO("[Vulkan] Using API version {}.{}", VK_API_VERSION_MAJOR(m_ApiVersion),
+					   VK_API_VERSION_MINOR(m_ApiVersion));
 
 		// Find queues
 		m_Queues.graphics = GetVkQueue(queueFamilyIndices.graphicsFamily.value(), 0);
@@ -146,7 +150,7 @@ namespace leth
 				deviceProperties.properties.deviceType != VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU)
 				continue;
 
-			if (deviceProperties.properties.apiVersion < VK_API_VERSION_1_3)
+			if (deviceProperties.properties.apiVersion < MinApiVersion)
 				continue;
 
 			if (dynamicRenderingFeatures.dynamicRendering != VK_TRUE)
@@ -168,7 +172,9 @@ namespace leth
 					continue;
 			}
 
-			deviceCandidates.push_back({.device = physicalDevice, .type = deviceProperties.properties.deviceType});
+			deviceCandidates.push_back({.device = physicalDevice,
+										.type = deviceProperties.properties.deviceType,
+										.apiVersion = std::min(deviceProperties.properties.apiVersion, MaxApiVersion)});
 		}
 
 		return deviceCandidates;
@@ -232,6 +238,21 @@ namespace leth
 		vkGetPhysicalDeviceQueueFamilyProperties2(device, &queueCount, nullptr);
 
 		return queueCount > 0;
+	}
+
+	std::optional<std::uint32_t> VkDeviceCtx::FindMemoryType(std::uint32_t typeBits,
+															 VkMemoryPropertyFlags properties) const
+	{
+		VkPhysicalDeviceMemoryProperties memory{};
+		vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memory);
+
+		for (std::uint32_t i = 0; i < memory.memoryTypeCount; ++i)
+		{
+			if ((typeBits & (1u << i)) && (memory.memoryTypes[i].propertyFlags & properties) == properties)
+				return i;
+		}
+
+		return std::nullopt;
 	}
 
 	VkQueue VkDeviceCtx::GetVkQueue(std::uint32_t familyIndex, std::uint32_t queueIndex)

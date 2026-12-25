@@ -2,6 +2,8 @@
 
 #include <Lethian/Core/Engine/EngineFramework.hpp>
 
+#include <memory>
+
 class GameFramework : public leth::AEngineFramework
 {
 public:
@@ -15,4 +17,6 @@ protected:
 
 private:
 	void RegisterAssets();
+
+	std::unique_ptr<class StudioWindow> m_MainWindow;
 };

@@ -19,9 +19,6 @@ namespace leth
 		VkSemaphore imageAvailable = VK_NULL_HANDLE;
 
 		VkFence fence = VK_NULL_HANDLE;
-
-		std::uint32_t imageIndex = 0;
-		std::uint64_t signalValue = 0;
 	};
 
 	constexpr static int MaxFramesInFlight = 3;
@@ -61,6 +58,5 @@ namespace leth
 
 		VkDevice m_LogicalDevice = VK_NULL_HANDLE;
 		VkCommandPool m_CmdPool = VK_NULL_HANDLE;
-		VkSemaphore m_TimelineSemaphore = VK_NULL_HANDLE;
 	};
 } // namespace leth

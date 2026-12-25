@@ -23,12 +23,9 @@ namespace leth
 
 		struct SwapchainImage
 		{
-			uint32_t imageIndex = 0;
-
 			VkImage image = VK_NULL_HANDLE;
 			VkImageView imageView = VK_NULL_HANDLE;
 			VkSemaphore renderFinished = VK_NULL_HANDLE;
-			VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
 		};
 
 	public:

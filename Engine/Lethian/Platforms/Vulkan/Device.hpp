@@ -11,6 +11,10 @@
 
 namespace leth
 {
+	// Devices below the minimum are rejected; anything above it must be checked with SupportsApiVersion().
+	constexpr std::uint32_t MinApiVersion = VK_API_VERSION_1_3;
+	constexpr std::uint32_t MaxApiVersion = VK_API_VERSION_1_4;
+
 	class LETH_VULKAN_API VkDeviceCtx : public ADevice<VkPhysicalDevice, VkDevice>
 	{
 		struct Queues
@@ -34,6 +38,7 @@ namespace leth
 		{
 			VkPhysicalDevice device = VK_NULL_HANDLE;
 			VkPhysicalDeviceType type;
+			std::uint32_t apiVersion = 0;
 		};
 
 	public:
@@ -55,15 +60,13 @@ namespace leth
 			return m_QueueFamilies;
 		}
 
-		[[nodiscard]] const VkPhysicalDevice &GetPhysical() const
+		[[nodiscard]] bool SupportsApiVersion(std::uint32_t version) const
 		{
-			return physicalDevice;
+			return m_ApiVersion >= version;
 		}
 
-		[[nodiscard]] const VkDevice &GetLogical() const
-		{
-			return logicalDevice;
-		};
+		[[nodiscard]] std::optional<std::uint32_t> FindMemoryType(std::uint32_t typeBits,
+																  VkMemoryPropertyFlags properties) const;
 
 	private:
 		[[nodiscard]] static QueueFamilyIndices FindQueueFamilies(const VkPhysicalDevice &device,
@@ -78,6 +81,8 @@ namespace leth
 	private:
 		Queues m_Queues{};
 		QueueFamilyIndices m_QueueFamilies{};
+
+		std::uint32_t m_ApiVersion = 0;
 
 		VkInstance m_Instance = VK_NULL_HANDLE;
 	};

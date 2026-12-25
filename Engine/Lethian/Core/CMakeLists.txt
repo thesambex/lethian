@@ -40,7 +40,9 @@ source_group("Core/Platform" FILES ${PLATFORM_SRC})
 
 set(UTILS_SRC
     Utils/Logger.hpp
-    Utils/Logger.cpp)
+    Utils/Logger.cpp
+    Utils/FileSystem.hpp
+    Utils/FileSystem.cpp)
 
 source_group("Core/Utils" FILES ${UTILS_SRC})
 
