@@ -3,6 +3,8 @@
 #include <Lethian/Core/Utils/Logger.hpp>
 #include <Lethian/Core/Defines.hpp>
 
+#include <algorithm>
+#include <cstring>
 #include <vector>
 
 #include <vulkan/vk_enum_string_helper.h>
@@ -10,11 +12,76 @@
 #include "Device.hpp"
 #include "Swapchain.hpp"
 #include "CommandBuffer.hpp"
+#include "ViewportTarget.hpp"
 #include "RHIDriver.hpp"
 
 namespace leth
 {
 	const std::vector requiredValidationLayers = {"VK_LAYER_KHRONOS_validation"};
+
+	struct ImageState
+	{
+		VkPipelineStageFlags2 stage;
+		VkAccessFlags2 access;
+		VkImageLayout layout;
+	};
+
+	constexpr ImageState UndefinedState{.stage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+										.access = VK_ACCESS_2_NONE,
+										.layout = VK_IMAGE_LAYOUT_UNDEFINED};
+
+	constexpr ImageState ColorAttachmentState{.stage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+											  .access = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
+														VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT,
+											  .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL};
+
+	constexpr ImageState PresentState{.stage = VK_PIPELINE_STAGE_2_NONE,
+									  .access = VK_ACCESS_2_NONE,
+									  .layout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR};
+
+	static void TransitionImage(VkCommandBuffer cmds, VkImage image, const ImageState &from, const ImageState &to)
+	{
+		const VkImageMemoryBarrier2 barrier{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+											.srcStageMask = from.stage,
+											.srcAccessMask = from.access,
+											.dstStageMask = to.stage,
+											.dstAccessMask = to.access,
+											.oldLayout = from.layout,
+											.newLayout = to.layout,
+											.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+											.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+											.image = image,
+											.subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+																 .baseMipLevel = 0,
+																 .levelCount = 1,
+																 .baseArrayLayer = 0,
+																 .layerCount = 1}};
+
+		const VkDependencyInfo dependencyInfo{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+											  .imageMemoryBarrierCount = 1,
+											  .pImageMemoryBarriers = &barrier};
+
+		vkCmdPipelineBarrier2(cmds, &dependencyInfo);
+	}
+
+	static void BeginColorPass(VkCommandBuffer cmds, VkImageView view, const VkExtent2D &extent,
+							   const VkClearColorValue &color)
+	{
+		const VkRenderingAttachmentInfo colorAttachment{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+														.imageView = view,
+														.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+														.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+														.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+														.clearValue = {.color = color}};
+
+		const VkRenderingInfo renderingInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+											.renderArea = {.offset = {0, 0}, .extent = extent},
+											.layerCount = 1,
+											.colorAttachmentCount = 1,
+											.pColorAttachments = &colorAttachment};
+
+		vkCmdBeginRendering(cmds, &renderingInfo);
+	}
 
 	VkRHIDriver::VkRHIDriver(ADisplay *display) : ARHIDriver(display)
 	{
@@ -27,6 +94,14 @@ namespace leth
 			delete m_CmdBuffer;
 			m_CmdBuffer = nullptr;
 		}
+
+#if ENV_EDITOR
+		if (m_ViewportTarget)
+		{
+			delete m_ViewportTarget;
+			m_ViewportTarget = nullptr;
+		}
+#endif // ENV_EDITOR
 
 		if (m_SwapchainCtx)
 		{
@@ -90,6 +165,10 @@ namespace leth
 		if (!m_CmdBuffer->Create())
 			return false;
 
+#if ENV_EDITOR
+		m_ViewportTarget = new VkViewportTarget(m_DeviceCtx);
+#endif // ENV_EDITOR
+
 		return true;
 	}
 
@@ -133,7 +212,19 @@ namespace leth
 		}
 
 		m_CmdBuffer->Begin();
-		RecordClear({.float32 = {0.f, 1.f, 0.f, 1.f}});
+
+		constexpr VkClearColorValue clearColor{.float32 = {0.f, 1.f, 0.f, 1.f}};
+
+#if ENV_EDITOR
+		if (m_OverlayCallback)
+		{
+			RecordViewport(clearColor);
+			RecordOverlay();
+		}
+		else
+#endif // ENV_EDITOR
+			RecordClear(clearColor);
+
 		m_CmdBuffer->End();
 
 		if (!m_CmdBuffer->Submit(m_SwapchainCtx->GetImage(m_SwapchainCtx->GetCurrentImageIndex()).renderFinished))
@@ -161,52 +252,67 @@ namespace leth
 		const VkCommandBuffer cmds = m_CmdBuffer->GetCurrentFrame().cmds;
 		const auto &image = m_SwapchainCtx->GetImage(m_SwapchainCtx->GetCurrentImageIndex());
 
-		VkImageMemoryBarrier2 barrier{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-									  .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-									  .srcAccessMask = VK_ACCESS_2_NONE,
-									  .dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-									  .dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-									  .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-									  .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-									  .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-									  .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-									  .image = image.image,
-									  .subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-														   .baseMipLevel = 0,
-														   .levelCount = 1,
-														   .baseArrayLayer = 0,
-														   .layerCount = 1}};
-
-		const VkDependencyInfo dependencyInfo{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-											  .imageMemoryBarrierCount = 1,
-											  .pImageMemoryBarriers = &barrier};
-
-		vkCmdPipelineBarrier2(cmds, &dependencyInfo);
-
-		const VkRenderingAttachmentInfo colorAttachment{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-														.imageView = image.imageView,
-														.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-														.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
-														.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
-														.clearValue = {.color = color}};
-
-		const VkRenderingInfo renderingInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
-											.renderArea = {.offset = {0, 0}, .extent = m_SwapchainCtx->GetExtent()},
-											.layerCount = 1,
-											.colorAttachmentCount = 1,
-											.pColorAttachments = &colorAttachment};
-
-		vkCmdBeginRendering(cmds, &renderingInfo);
+		TransitionImage(cmds, image.image, UndefinedState, ColorAttachmentState);
+		BeginColorPass(cmds, image.imageView, m_SwapchainCtx->GetExtent(), color);
 		vkCmdEndRendering(cmds);
-
-		barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-		barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
-		barrier.dstAccessMask = VK_ACCESS_2_NONE;
-		barrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-		barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-
-		vkCmdPipelineBarrier2(cmds, &dependencyInfo);
+		TransitionImage(cmds, image.image, ColorAttachmentState, PresentState);
 	}
+
+#if ENV_EDITOR
+	void VkRHIDriver::RecordViewport(const VkClearColorValue &color)
+	{
+		if (!m_ViewportTarget->IsValid())
+			return;
+
+		const VkCommandBuffer cmds = m_CmdBuffer->GetCurrentFrame().cmds;
+
+		constexpr ImageState discardedState{.stage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+											.access = VK_ACCESS_2_NONE,
+											.layout = VK_IMAGE_LAYOUT_UNDEFINED};
+
+		constexpr ImageState sampledState{.stage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+										  .access = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+										  .layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+
+		TransitionImage(cmds, m_ViewportTarget->GetImage(), discardedState, ColorAttachmentState);
+		BeginColorPass(cmds, m_ViewportTarget->GetColorView(), m_ViewportTarget->GetExtent(), color);
+		vkCmdEndRendering(cmds);
+		TransitionImage(cmds, m_ViewportTarget->GetImage(), ColorAttachmentState, sampledState);
+	}
+
+	void VkRHIDriver::RecordOverlay()
+	{
+		const VkCommandBuffer cmds = m_CmdBuffer->GetCurrentFrame().cmds;
+		const auto &image = m_SwapchainCtx->GetImage(m_SwapchainCtx->GetCurrentImageIndex());
+
+		TransitionImage(cmds, image.image, UndefinedState, ColorAttachmentState);
+		BeginColorPass(cmds, image.imageView, m_SwapchainCtx->GetExtent(), {.float32 = {0.f, 0.f, 0.f, 1.f}});
+		m_OverlayCallback(cmds);
+		vkCmdEndRendering(cmds);
+		TransitionImage(cmds, image.image, ColorAttachmentState, PresentState);
+	}
+
+	VkEditorContext VkRHIDriver::GetEditorContext() const
+	{
+		return {.instance = m_Instance,
+				.physicalDevice = m_DeviceCtx->GetPhysicalDevice(),
+				.device = m_DeviceCtx->GetLogicalDevice(),
+				.graphicsQueue = m_DeviceCtx->GetQueues().graphics,
+				.graphicsFamily = m_DeviceCtx->GetQueueFamilies().graphicsFamily.value(),
+				.imageCount = std::max(m_SwapchainCtx->GetImageCount(), static_cast<std::uint32_t>(MaxFramesInFlight)),
+				.colorFormat = m_SwapchainCtx->GetFormat()};
+	}
+
+	bool VkRHIDriver::ResizeViewport(std::uint32_t width, std::uint32_t height)
+	{
+		return m_ViewportTarget->Resize({.width = width, .height = height});
+	}
+
+	VkImageView VkRHIDriver::GetViewportImageView() const
+	{
+		return m_ViewportTarget->GetSampledView();
+	}
+#endif // ENV_EDITOR
 
 #ifndef NDEBUG
 	static VKAPI_ATTR VkBool32 VKAPI_CALL DebugCallback(VkDebugUtilsMessageSeverityFlagBitsEXT severity,

@@ -1,6 +1,11 @@
 #pragma once
 
+#include <Lethian/Core/Defines.hpp>
 #include <Lethian/Core/RHI/RHIDriver.hpp>
+
+#include <cstdint>
+#include <functional>
+#include <utility>
 
 #include <vulkan/vulkan.h>
 
@@ -9,6 +14,19 @@
 namespace leth
 {
 	class ADisplay;
+
+#if ENV_EDITOR
+	struct VkEditorContext
+	{
+		VkInstance instance = VK_NULL_HANDLE;
+		VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
+		VkDevice device = VK_NULL_HANDLE;
+		VkQueue graphicsQueue = VK_NULL_HANDLE;
+		std::uint32_t graphicsFamily = 0;
+		std::uint32_t imageCount = 0;
+		VkFormat colorFormat = VK_FORMAT_UNDEFINED;
+	};
+#endif // ENV_EDITOR
 
 	class LETH_VULKAN_API VkRHIDriver : public ARHIDriver
 	{
@@ -19,6 +37,19 @@ namespace leth
 		bool Initialize() override;
 		bool RenderFrame() override;
 
+#if ENV_EDITOR
+		using OverlayCallback = std::function<void(VkCommandBuffer)>;
+
+		[[nodiscard]] VkEditorContext GetEditorContext() const;
+		[[nodiscard]] bool ResizeViewport(std::uint32_t width, std::uint32_t height);
+		[[nodiscard]] VkImageView GetViewportImageView() const;
+
+		void SetOverlayCallback(OverlayCallback callback)
+		{
+			m_OverlayCallback = std::move(callback);
+		}
+#endif // ENV_EDITOR
+
 	private:
 		bool CreateCtx();
 
@@ -26,6 +57,11 @@ namespace leth
 		bool CreateSurface();
 
 		void RecordClear(const VkClearColorValue &color);
+
+#if ENV_EDITOR
+		void RecordViewport(const VkClearColorValue &color);
+		void RecordOverlay();
+#endif // ENV_EDITOR
 
 	private:
 		bool m_IsValidationLayersEnabled = false;
@@ -41,5 +77,10 @@ namespace leth
 		class VkDeviceCtx *m_DeviceCtx = nullptr;
 		class VkSwapchainCtx *m_SwapchainCtx = nullptr;
 		class VkCmdBufferCtx *m_CmdBuffer = nullptr;
+
+#if ENV_EDITOR
+		class VkViewportTarget *m_ViewportTarget = nullptr;
+		OverlayCallback m_OverlayCallback;
+#endif // ENV_EDITOR
 	};
 } // namespace leth
