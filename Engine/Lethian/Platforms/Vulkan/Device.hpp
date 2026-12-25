@@ -50,7 +50,12 @@ namespace leth
 			return m_Queues;
 		}
 
-		[[nodicard]] const VkPhysicalDevice &GetPhysical() const
+		[[nodiscard]] const QueueFamilyIndices &GetQueueFamilies() const
+		{
+			return m_QueueFamilies;
+		}
+
+		[[nodiscard]] const VkPhysicalDevice &GetPhysical() const
 		{
 			return physicalDevice;
 		}
@@ -72,6 +77,7 @@ namespace leth
 
 	private:
 		Queues m_Queues{};
+		QueueFamilyIndices m_QueueFamilies{};
 
 		VkInstance m_Instance = VK_NULL_HANDLE;
 	};

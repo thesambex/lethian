@@ -27,6 +27,7 @@ namespace leth
 
 			VkImage image = VK_NULL_HANDLE;
 			VkImageView imageView = VK_NULL_HANDLE;
+			VkSemaphore renderFinished = VK_NULL_HANDLE;
 			VkImageLayout layout = VK_IMAGE_LAYOUT_UNDEFINED;
 		};
 
@@ -35,6 +36,11 @@ namespace leth
 		~VkSwapchainCtx();
 
 		[[nodiscard]] bool Create(const SwapchainDesc &desc);
+		[[nodiscard]] bool Recreate();
+		[[nodiscard]] bool IsDrawable() const;
+
+		[[nodiscard]] VkResult AcquireNextImage(VkSemaphore imageAvailable);
+		[[nodiscard]] VkResult Present();
 
 		[[nodiscard]] SwapchainImage &GetImage(std::uint32_t imageIndex)
 		{
@@ -67,7 +73,9 @@ namespace leth
 	private:
 		bool CreateSwapchain(const SwapchainDesc &desc);
 		bool CreateImageViews();
+		bool CreateSemaphores();
 		void DestroyImageViews();
+		void DestroySwapchain();
 
 		VkSurfaceFormat2KHR ChooseSwapChainSurfaceFormat(
 			const std::vector<VkSurfaceFormat2KHR> &availableFormats) const;

@@ -7,6 +7,9 @@ namespace leth
 {
 	const TCHAR *_className = "LethianWinClass";
 
+	constexpr UINT_PTR SizeMoveTimerId = 1;
+	constexpr UINT SizeMoveTimerIntervalMs = 16;
+
 	Window::Window(const std::string_view &title, const int &width, const int &height) : m_Title(title)
 	{
 		this->width = width;
@@ -15,6 +18,8 @@ namespace leth
 
 	Window::~Window()
 	{
+		if (m_Window)
+			DestroyWindow(m_Window);
 	}
 
 	bool Window::Initialize()
@@ -37,7 +42,7 @@ namespace leth
 		}
 
 		m_Window = CreateWindowEx(0, _className, m_Title.data(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
-								  width, height, nullptr, nullptr, hInstance, nullptr);
+								  width, height, nullptr, nullptr, hInstance, this);
 
 		if (!m_Window)
 		{
@@ -57,6 +62,56 @@ namespace leth
 		handle.window = m_Window;
 
 		return true;
+	}
+
+	LRESULT Window::HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+	{
+		switch (msg)
+		{
+		case WM_SIZE:
+			if (wParam != SIZE_MINIMIZED)
+			{
+				width = LOWORD(lParam);
+				height = HIWORD(lParam);
+
+				if (m_IsInSizeMove && frameCallback)
+					frameCallback();
+			}
+			return 0;
+
+		case WM_ENTERSIZEMOVE:
+			m_IsInSizeMove = true;
+			SetTimer(hwnd, SizeMoveTimerId, SizeMoveTimerIntervalMs, nullptr);
+			return 0;
+
+		case WM_EXITSIZEMOVE:
+			m_IsInSizeMove = false;
+			KillTimer(hwnd, SizeMoveTimerId);
+			return 0;
+
+		case WM_TIMER:
+			if (wParam == SizeMoveTimerId)
+			{
+				if (m_IsInSizeMove && frameCallback)
+					frameCallback();
+				return 0;
+			}
+			break;
+
+		case WM_DESTROY:
+			PostQuitMessage(0);
+			return 0;
+
+		case WM_NCDESTROY:
+			SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
+			m_Window = nullptr;
+			break;
+
+		default:
+			break;
+		}
+
+		return DefWindowProc(hwnd, msg, wParam, lParam);
 	}
 
 	bool Window::PoolEvents()

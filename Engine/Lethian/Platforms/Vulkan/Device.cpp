@@ -75,8 +75,12 @@ namespace leth
 		VkPhysicalDeviceFeatures2 deviceFeatures{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
 		vkGetPhysicalDeviceFeatures2(selected->device, &deviceFeatures);
 
+		VkPhysicalDeviceVulkan12Features vk12Features{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+													  .timelineSemaphore = VK_TRUE};
+
 		const VkPhysicalDeviceVulkan13Features vk13Features{.sType =
 																VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+															.pNext = &vk12Features,
 															.synchronization2 = VK_TRUE,
 															.dynamicRendering = VK_TRUE
 
@@ -99,6 +103,7 @@ namespace leth
 		}
 
 		physicalDevice = selected->device;
+		m_QueueFamilies = queueFamilyIndices;
 
 		// Find queues
 		m_Queues.graphics = GetVkQueue(queueFamilyIndices.graphicsFamily.value(), 0);

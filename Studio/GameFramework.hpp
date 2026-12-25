@@ -12,4 +12,7 @@ protected:
 	void OnStart() override;
 	void OnUpdate() override;
 	void OnShutdown() override;
+
+private:
+	void RegisterAssets();
 };

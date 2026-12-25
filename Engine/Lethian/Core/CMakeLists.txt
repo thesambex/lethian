@@ -48,7 +48,12 @@ set(RHI_SRC
     RHI/Device.hpp
     RHI/RHIDriver.hpp
     RHI/RHIDriver.cpp
-	RHI/Swapchain.hpp)
+	RHI/Swapchain.hpp
+	RHI/ShaderRegistry.hpp
+	RHI/ShaderRegistry.cpp
+	RHI/Shader.hpp
+	RHI/Shader.cpp
+	RHI/CommandBuffer.hpp)
 
 source_group("Core/RHI" FILES ${RHI_SRC})
 

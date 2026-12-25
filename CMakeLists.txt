@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 4.4.5)
 
-project(TOE LANGUAGES CXX C VERSION 0.1.0)
+project(LethianStudio LANGUAGES CXX C VERSION 0.1.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,5 +27,5 @@ set(VENDOR_DIR ${CMAKE_SOURCE_DIR}/Vendor)
 set(ENGINE_DIR ${CMAKE_SOURCE_DIR}/Engine)
 
 add_subdirectory(Engine)
-add_subdirectory(Game)
+add_subdirectory(Studio)
 add_subdirectory(Tools)

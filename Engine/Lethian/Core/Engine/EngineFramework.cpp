@@ -43,6 +43,21 @@ namespace leth
 		return true;
 	}
 
+	void AEngineFramework::Tick()
+	{
+		if (!m_IsRunning)
+			return;
+
+		OnUpdate();
+
+		if (!rhi->RenderFrame())
+		{
+			LETH_CORE_CRITICAL("[Engine] Failed to render frame.");
+			m_IsRenderFailed = true;
+			m_IsRunning = false;
+		}
+	}
+
 	int AEngineFramework::Run()
 	{
 		if (!m_IsInitialized || !display)
@@ -50,10 +65,14 @@ namespace leth
 
 		m_IsRunning = true;
 
+		display->SetFrameCallback([this] { Tick(); });
+
 		while (m_IsRunning && display->PoolEvents())
 		{
-			OnUpdate();
+			Tick();
 		}
+
+		display->SetFrameCallback(nullptr);
 
 		LETH_CORE_INFO("[Engine] Engine shutdown started.");
 
@@ -61,6 +80,6 @@ namespace leth
 
 		LETH_CORE_INFO("[Engine] Engine shutdown finished.");
 
-		return display->GetExitCode();
+		return m_IsRenderFailed ? -1 : display->GetExitCode();
 	}
 } // namespace leth

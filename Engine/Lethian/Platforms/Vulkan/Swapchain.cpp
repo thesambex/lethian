@@ -1,6 +1,8 @@
 #include <Lethian/Core/Utils/Logger.hpp>
 
 #include <algorithm>
+#include <array>
+#include <limits>
 
 #include <vulkan/vk_enum_string_helper.h>
 
@@ -15,6 +17,11 @@ namespace leth
 	}
 
 	VkSwapchainCtx::~VkSwapchainCtx()
+	{
+		DestroySwapchain();
+	}
+
+	void VkSwapchainCtx::DestroySwapchain()
 	{
 		DestroyImageViews();
 
@@ -33,12 +40,53 @@ namespace leth
 		m_Desc = desc;
 		m_LogicalDevice = m_DeviceCtx->GetLogicalDevice();
 
-		return CreateSwapchain(desc) && CreateImageViews();
+		return CreateSwapchain(desc) && CreateImageViews() && CreateSemaphores();
+	}
+
+	bool VkSwapchainCtx::Recreate()
+	{
+		vkDeviceWaitIdle(m_LogicalDevice);
+
+		DestroySwapchain();
+
+		return Create(m_Desc);
+	}
+
+	bool VkSwapchainCtx::IsDrawable() const
+	{
+		VkSurfaceCapabilitiesKHR capabilities{};
+
+		if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(m_DeviceCtx->GetPhysicalDevice(), m_Surface, &capabilities) !=
+			VK_SUCCESS)
+			return false;
+
+		return capabilities.currentExtent.width > 0 && capabilities.currentExtent.height > 0;
+	}
+
+	VkResult VkSwapchainCtx::AcquireNextImage(VkSemaphore imageAvailable)
+	{
+		return vkAcquireNextImageKHR(m_LogicalDevice, m_Swapchain, (std::numeric_limits<std::uint64_t>::max)(),
+									 imageAvailable, VK_NULL_HANDLE, &m_CurrentImageIndex);
+	}
+
+	VkResult VkSwapchainCtx::Present()
+	{
+		const VkPresentInfoKHR presentInfo{.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+										   .waitSemaphoreCount = 1,
+										   .pWaitSemaphores = &m_Images[m_CurrentImageIndex].renderFinished,
+										   .swapchainCount = 1,
+										   .pSwapchains = &m_Swapchain,
+										   .pImageIndices = &m_CurrentImageIndex};
+
+		return vkQueuePresentKHR(m_DeviceCtx->GetQueues().present, &presentInfo);
 	}
 
 	bool VkSwapchainCtx::CreateSwapchain(const SwapchainDesc &desc)
 	{
-		std::vector<std::uint32_t> queueFamilyIndices = {0, 0};
+		const auto &queueFamilies = m_DeviceCtx->GetQueueFamilies();
+		const std::array<std::uint32_t, 2> queueFamilyIndices = {queueFamilies.graphicsFamily.value(),
+																 queueFamilies.presentFamily.value()};
+		const bool isConcurrent = queueFamilyIndices[0] != queueFamilyIndices[1];
 
 		const auto &supportDetails = QuerySwapChainSupport(m_DeviceCtx->GetPhysicalDevice(), m_Surface);
 
@@ -62,9 +110,9 @@ namespace leth
 			.imageExtent = extent,
 			.imageArrayLayers = 1,
 			.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-			.imageSharingMode = VK_SHARING_MODE_CONCURRENT,
-			.queueFamilyIndexCount = 2u,
-			.pQueueFamilyIndices = queueFamilyIndices.data(),
+			.imageSharingMode = isConcurrent ? VK_SHARING_MODE_CONCURRENT : VK_SHARING_MODE_EXCLUSIVE,
+			.queueFamilyIndexCount = isConcurrent ? 2u : 0u,
+			.pQueueFamilyIndices = isConcurrent ? queueFamilyIndices.data() : nullptr,
 			.preTransform = supportDetails.capabilities.surfaceCapabilities.currentTransform,
 			.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
 			.presentMode = presentMode,
@@ -152,6 +200,24 @@ namespace leth
 		return true;
 	}
 
+	bool VkSwapchainCtx::CreateSemaphores()
+	{
+		const VkSemaphoreCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+
+		for (auto &image : m_Images)
+		{
+			if (const VkResult result =
+					vkCreateSemaphore(m_LogicalDevice, &createInfo, nullptr, &image.renderFinished);
+				result != VK_SUCCESS)
+			{
+				LETH_CORE_CRITICAL("[Vulkan] Failed to create semaphore: {}", string_VkResult(result));
+				return false;
+			}
+		}
+
+		return true;
+	}
+
 	void VkSwapchainCtx::DestroyImageViews()
 	{
 		if (m_LogicalDevice == VK_NULL_HANDLE)
@@ -163,6 +229,12 @@ namespace leth
 			{
 				vkDestroyImageView(m_LogicalDevice, frameContext.imageView, nullptr);
 				frameContext.imageView = VK_NULL_HANDLE;
+			}
+
+			if (frameContext.renderFinished != VK_NULL_HANDLE)
+			{
+				vkDestroySemaphore(m_LogicalDevice, frameContext.renderFinished, nullptr);
+				frameContext.renderFinished = VK_NULL_HANDLE;
 			}
 		}
 

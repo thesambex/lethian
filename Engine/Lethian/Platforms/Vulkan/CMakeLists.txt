@@ -7,7 +7,11 @@ set(VULKAN_SRC
     RHIDriver.hpp
     RHIDriver.cpp
     Swapchain.hpp
-    Swapchain.cpp)
+    Swapchain.cpp
+	Pipeline.hpp
+	Pipeline.cpp
+	CommandBuffer.hpp
+	CommandBuffer.cpp)
 
 source_group("Vulkan" FILES ${VULKAN_SRC})
 

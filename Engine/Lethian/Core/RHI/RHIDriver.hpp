@@ -13,6 +13,7 @@ namespace leth
 		virtual ~ARHIDriver() = default;
 
 		[[nodiscard]] virtual bool Initialize() = 0;
+		[[nodiscard]] virtual bool RenderFrame() = 0;
 
 	protected:
 		ADisplay *display = nullptr;

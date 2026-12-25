@@ -9,6 +9,7 @@
 
 #include "Device.hpp"
 #include "Swapchain.hpp"
+#include "CommandBuffer.hpp"
 #include "RHIDriver.hpp"
 
 namespace leth
@@ -21,6 +22,12 @@ namespace leth
 
 	VkRHIDriver::~VkRHIDriver()
 	{
+		if (m_CmdBuffer)
+		{
+			delete m_CmdBuffer;
+			m_CmdBuffer = nullptr;
+		}
+
 		if (m_SwapchainCtx)
 		{
 			delete m_SwapchainCtx;
@@ -68,15 +75,137 @@ namespace leth
 		if (!m_DeviceCtx->Create(m_Surface))
 			return false;
 
-		const SwapchainDesc swapchainDesc{.isVsyncEnabled = true,
-										  .width = static_cast<std::uint32_t>(display->GetWidth()),
-										  .height = static_cast<std::uint32_t>(display->GetHeight()),
-										  .imageCount = 3};
+		const SwapchainDesc swapchainDesc{
+			.width = static_cast<std::uint32_t>(display->GetWidth()),
+			.height = static_cast<std::uint32_t>(display->GetHeight()),
+			.imageCount = 3,
+			.isVsyncEnabled = true,
+		};
+
 		m_SwapchainCtx = new VkSwapchainCtx(m_DeviceCtx, m_Surface);
 		if (!m_SwapchainCtx->Create(swapchainDesc))
 			return false;
 
+		m_CmdBuffer = new VkCmdBufferCtx(m_DeviceCtx);
+		if (!m_CmdBuffer->Create())
+			return false;
+
 		return true;
+	}
+
+	bool VkRHIDriver::RenderFrame()
+	{
+		if (!m_SwapchainCtx->IsDrawable())
+			return true;
+
+		if (m_IsSwapchainDirty)
+		{
+			if (!m_SwapchainCtx->Recreate())
+				return false;
+
+			m_IsSwapchainDirty = false;
+		}
+
+		if (!m_CmdBuffer->WaitForFrame())
+			return false;
+
+		const VkSemaphore imageAvailable = m_CmdBuffer->GetCurrentFrame().imageAvailable;
+
+		VkResult acquireResult = m_SwapchainCtx->AcquireNextImage(imageAvailable);
+		if (acquireResult == VK_ERROR_OUT_OF_DATE_KHR)
+		{
+			if (!m_SwapchainCtx->Recreate())
+				return false;
+
+			acquireResult = m_SwapchainCtx->AcquireNextImage(imageAvailable);
+		}
+
+		if (acquireResult == VK_ERROR_OUT_OF_DATE_KHR)
+		{
+			m_IsSwapchainDirty = true;
+			return true;
+		}
+
+		if (acquireResult != VK_SUCCESS && acquireResult != VK_SUBOPTIMAL_KHR)
+		{
+			LETH_CORE_CRITICAL("[Vulkan] Failed to acquire swapchain image: {}", string_VkResult(acquireResult));
+			return false;
+		}
+
+		m_CmdBuffer->Begin();
+		RecordClear({.float32 = {0.f, 1.f, 0.f, 1.f}});
+		m_CmdBuffer->End();
+
+		if (!m_CmdBuffer->Submit(m_SwapchainCtx->GetImage(m_SwapchainCtx->GetCurrentImageIndex()).renderFinished))
+			return false;
+
+		const VkResult presentResult = m_SwapchainCtx->Present();
+		if (presentResult == VK_ERROR_OUT_OF_DATE_KHR || presentResult == VK_SUBOPTIMAL_KHR ||
+			acquireResult == VK_SUBOPTIMAL_KHR)
+		{
+			m_IsSwapchainDirty = true;
+			return true;
+		}
+
+		if (presentResult != VK_SUCCESS)
+		{
+			LETH_CORE_CRITICAL("[Vulkan] Failed to present swapchain image: {}", string_VkResult(presentResult));
+			return false;
+		}
+
+		return true;
+	}
+
+	void VkRHIDriver::RecordClear(const VkClearColorValue &color)
+	{
+		const VkCommandBuffer cmds = m_CmdBuffer->GetCurrentFrame().cmds;
+		const auto &image = m_SwapchainCtx->GetImage(m_SwapchainCtx->GetCurrentImageIndex());
+
+		VkImageMemoryBarrier2 barrier{.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+									  .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+									  .srcAccessMask = VK_ACCESS_2_NONE,
+									  .dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+									  .dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+									  .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+									  .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+									  .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+									  .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+									  .image = image.image,
+									  .subresourceRange = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+														   .baseMipLevel = 0,
+														   .levelCount = 1,
+														   .baseArrayLayer = 0,
+														   .layerCount = 1}};
+
+		const VkDependencyInfo dependencyInfo{.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+											  .imageMemoryBarrierCount = 1,
+											  .pImageMemoryBarriers = &barrier};
+
+		vkCmdPipelineBarrier2(cmds, &dependencyInfo);
+
+		const VkRenderingAttachmentInfo colorAttachment{.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+														.imageView = image.imageView,
+														.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+														.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+														.storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+														.clearValue = {.color = color}};
+
+		const VkRenderingInfo renderingInfo{.sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+											.renderArea = {.offset = {0, 0}, .extent = m_SwapchainCtx->GetExtent()},
+											.layerCount = 1,
+											.colorAttachmentCount = 1,
+											.pColorAttachments = &colorAttachment};
+
+		vkCmdBeginRendering(cmds, &renderingInfo);
+		vkCmdEndRendering(cmds);
+
+		barrier.srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+		barrier.dstStageMask = VK_PIPELINE_STAGE_2_NONE;
+		barrier.dstAccessMask = VK_ACCESS_2_NONE;
+		barrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+		barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+
+		vkCmdPipelineBarrier2(cmds, &dependencyInfo);
 	}
 
 #ifndef NDEBUG

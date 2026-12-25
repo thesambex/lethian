@@ -17,6 +17,7 @@ namespace leth
 		~VkRHIDriver();
 
 		bool Initialize() override;
+		bool RenderFrame() override;
 
 	private:
 		bool CreateCtx();
@@ -24,8 +25,11 @@ namespace leth
 		bool CheckValidationLayerSupport();
 		bool CreateSurface();
 
+		void RecordClear(const VkClearColorValue &color);
+
 	private:
 		bool m_IsValidationLayersEnabled = false;
+		bool m_IsSwapchainDirty = false;
 
 		VkInstance m_Instance = VK_NULL_HANDLE;
 		VkSurfaceKHR m_Surface = VK_NULL_HANDLE;
@@ -36,5 +40,6 @@ namespace leth
 
 		class VkDeviceCtx *m_DeviceCtx = nullptr;
 		class VkSwapchainCtx *m_SwapchainCtx = nullptr;
+		class VkCmdBufferCtx *m_CmdBuffer = nullptr;
 	};
 } // namespace leth

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <utility>
+
 #include "../CoreApi.hpp"
 
 namespace leth
@@ -45,7 +48,14 @@ namespace leth
 			return handle;
 		}
 
+		void SetFrameCallback(std::function<void()> callback)
+		{
+			frameCallback = std::move(callback);
+		}
+
 	protected:
+		std::function<void()> frameCallback;
+
 		int width = 0, height = 0;
 
 		NativeWindowHandle handle{};

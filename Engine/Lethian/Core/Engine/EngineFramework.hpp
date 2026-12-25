@@ -52,6 +52,9 @@ namespace leth
 		std::unique_ptr<class ARHIDriver> rhi;
 
 	private:
-		bool m_IsInitialized = false, m_IsRunning = false;
+		void Tick();
+
+	private:
+		bool m_IsInitialized = false, m_IsRunning = false, m_IsRenderFailed = false;
 	};
 } // namespace leth

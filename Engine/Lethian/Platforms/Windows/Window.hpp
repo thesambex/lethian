@@ -19,6 +19,8 @@ namespace leth
 		bool Initialize() override;
 		bool PoolEvents() override;
 
+		LRESULT HandleMessage(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
 		int GetExitCode() const override
 		{
 			return static_cast<int>(m_Msg.wParam);
@@ -27,7 +29,9 @@ namespace leth
 	private:
 		std::string_view m_Title;
 
-		HWND m_Window;
-		MSG m_Msg;
+		bool m_IsInSizeMove = false;
+
+		HWND m_Window = nullptr;
+		MSG m_Msg{};
 	};
 } // namespace leth
