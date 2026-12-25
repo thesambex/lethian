@@ -1,6 +1,6 @@
 #pragma once
 
-#include <filesystem>
+#include <cstddef>
 #include <span>
 
 #include <vulkan/vulkan.h>
@@ -11,8 +11,8 @@ namespace leth
 
 	struct VkPipelineDesc
 	{
-		std::filesystem::path vertexShader;
-		std::filesystem::path fragmentShader;
+		std::span<const std::byte> vertexShader;
+		std::span<const std::byte> fragmentShader;
 
 		VkFormat colorFormat = VK_FORMAT_UNDEFINED;
 
@@ -52,7 +52,7 @@ namespace leth
 		}
 
 	private:
-		[[nodiscard]] VkShaderModule LoadShader(const std::filesystem::path &path) const;
+		[[nodiscard]] VkShaderModule LoadShader(std::span<const std::byte> data) const;
 		[[nodiscard]] bool CreateLayout(const VkPipelineDesc &desc);
 		[[nodiscard]] bool CreatePipeline(const VkPipelineDesc &desc, VkShaderModule vertex, VkShaderModule fragment);
 

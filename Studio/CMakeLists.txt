@@ -7,7 +7,11 @@ FetchContent_MakeAvailable(dear_imgui)
 set(STUDIO_SRC
     Main.cpp
     GameFramework.hpp
-    GameFramework.cpp)
+    GameFramework.cpp
+    Deploy/CookJob.hpp
+    Deploy/CookJob.cpp
+    Project/Project.hpp
+    Project/Project.cpp)
 
 source_group("Studio" FILES ${STUDIO_SRC})
 
@@ -42,5 +46,12 @@ target_link_libraries(LethianStudio
     leth-core
     leth-windows
     leth-vulkan
+    leth-cook
     nlohmann_json::nlohmann_json
     dear_imgui)
+
+set(LETH_PROJECT_DIR "" CACHE PATH "Project opened by the Studio when debugging")
+if(LETH_PROJECT_DIR)
+    set_target_properties(LethianStudio PROPERTIES
+        VS_DEBUGGER_COMMAND_ARGUMENTS "--project \"${LETH_PROJECT_DIR}\"")
+endif()

@@ -1,5 +1,6 @@
 #include <Lethian/Platforms/Windows/Window.hpp>
 #include <Lethian/Platforms/Vulkan/RHIDriver.hpp>
+#include <Lethian/Core/Utils/FileSystem.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 
 #include <imgui_internal.h>
@@ -12,6 +13,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg
 
 constexpr const char *ViewportTitle = "Viewport";
 constexpr const char *TestPanelTitle = "Test Panel";
+constexpr const char *PackageName = "data.pak";
+constexpr ImVec4 ErrorColor(1.f, 0.4f, 0.4f, 1.f);
 constexpr float TestPanelRatio = 0.22f;
 constexpr std::uint32_t TexturePoolSize = 64;
 
@@ -26,7 +29,8 @@ static int CreateVkSurface(ImGuiViewport *viewport, ImU64 instance, const void *
 								   reinterpret_cast<VkSurfaceKHR *>(surface));
 }
 
-StudioWindow::StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi) : m_Window(window), m_Rhi(rhi)
+StudioWindow::StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const std::filesystem::path &dataDir)
+	: m_Window(window), m_Rhi(rhi), m_DataDir(dataDir)
 {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -109,6 +113,7 @@ void StudioWindow::Present()
 	ImGui_ImplWin32_NewFrame();
 	ImGui::NewFrame();
 
+	DrawMenuBar();
 	DrawDockSpace();
 	DrawViewport();
 	DrawTestPanel();
@@ -117,6 +122,33 @@ void StudioWindow::Present()
 		ImGui::ShowDemoWindow(&m_IsDemoVisible);
 
 	ImGui::Render();
+}
+
+void StudioWindow::DrawMenuBar()
+{
+	m_CookJob.Update();
+
+	if (!ImGui::BeginMainMenuBar())
+		return;
+
+	if (ImGui::BeginMenu("Deploy"))
+	{
+		if (ImGui::MenuItem("Cook assets", nullptr, false, !m_CookJob.IsRunning()))
+			m_CookJob.Start(m_DataDir, leth::FileSystem::GetExecutableDir() / PackageName);
+
+		ImGui::EndMenu();
+	}
+
+	if (!m_CookJob.GetStatus().empty())
+	{
+		ImGui::Separator();
+		if (m_CookJob.IsFailed())
+			ImGui::TextColored(ErrorColor, "%s", m_CookJob.GetStatus().c_str());
+		else
+			ImGui::TextUnformatted(m_CookJob.GetStatus().c_str());
+	}
+
+	ImGui::EndMainMenuBar();
 }
 
 void StudioWindow::DrawDockSpace()

@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -36,7 +35,7 @@ namespace leth
 		std::uint32_t tileCount = 0;
 		std::uint32_t margin = 0;
 		std::uint32_t spacing = 0;
-		std::filesystem::path imagePath;
+		std::string imagePath;
 		Image image;
 	};
 

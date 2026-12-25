@@ -1,15 +1,17 @@
 #pragma once
 
-#include <filesystem>
 #include <optional>
+#include <string_view>
 
 #include "../Scene/2D/Tiles.hpp"
 
 namespace leth
 {
+	class VirtualFileSystem;
+
 	class LETH_CORE_API TiledLoader
 	{
 	public:
-		[[nodiscard]] static std::optional<TileMap> Load(const std::filesystem::path &path);
+		[[nodiscard]] static std::optional<TileMap> Load(const VirtualFileSystem &vfs, std::string_view path);
 	};
 } // namespace leth

@@ -6,7 +6,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <span>
 #include <unordered_map>
@@ -34,7 +33,7 @@ namespace leth
 		VkSpriteRenderer(const VkSpriteRenderer &) = delete;
 		VkSpriteRenderer &operator=(const VkSpriteRenderer &) = delete;
 
-		[[nodiscard]] bool Create(const std::filesystem::path &shaderDir, std::span<const VkFormat> colorFormats);
+		[[nodiscard]] bool Create(std::span<const VkFormat> colorFormats);
 
 		[[nodiscard]] TextureHandle CreateTexture(const Image &image);
 		void DestroyTexture(TextureHandle handle);

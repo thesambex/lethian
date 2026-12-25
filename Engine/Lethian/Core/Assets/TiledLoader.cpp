@@ -1,6 +1,6 @@
 #include "TiledLoader.hpp"
 
-#include "../Utils/FileSystem.hpp"
+#include "../Filesystem/VirtualFileSystem.hpp"
 #include "../Utils/Logger.hpp"
 
 #include <stdexcept>
@@ -16,38 +16,29 @@ namespace
 	constexpr std::uint32_t kFlipDiagonal = 0x20000000;
 	constexpr std::uint32_t kFlagsMask = 0xF0000000;
 
-	std::filesystem::path ToPath(const std::string &utf8)
+	std::string ResolvePath(std::string_view file, std::string_view relative)
 	{
-		return std::filesystem::path(std::u8string(utf8.begin(), utf8.end()));
+		const std::size_t end = file.rfind('/');
+		std::string path(end == std::string_view::npos ? std::string_view() : file.substr(0, end + 1));
+		path += relative;
+
+		const auto normalized = leth::VirtualFileSystem::Normalize(path);
+		if (!normalized)
+			throw std::runtime_error("path is outside of the project: " + path);
+		return *normalized;
 	}
 
-	nlohmann::json ReadJson(const std::filesystem::path &path)
+	nlohmann::json ReadJson(const leth::VirtualFileSystem &vfs, const std::string &path)
 	{
-		const auto data = leth::FileSystem::ReadBinary(path);
-		if (!data)
-			throw std::runtime_error("failed to read " + path.string());
-
-		const auto *text = reinterpret_cast<const char *>(data->data());
-		return nlohmann::json::parse(text, text + data->size());
+		const auto file = vfs.Read(path);
+		if (!file)
+			throw std::runtime_error("failed to read " + path);
+		return nlohmann::json::parse(file->GetText());
 	}
 
-	std::filesystem::path ResolveImage(const std::filesystem::path &directory, const std::string &source)
+	leth::TileSet ReadTileSet(const leth::VirtualFileSystem &vfs, const std::string &path)
 	{
-		const std::filesystem::path relative = ToPath(source);
-		const std::filesystem::path expected = directory / relative;
-
-		std::error_code error;
-		if (std::filesystem::exists(expected, error))
-			return expected;
-
-		const std::filesystem::path sibling = directory / relative.filename();
-		LETH_CORE_WARN("[Tiled] Image {} not found, trying {}.", expected.string(), sibling.string());
-		return sibling;
-	}
-
-	leth::TileSet ReadTileSet(const std::filesystem::path &path)
-	{
-		const auto json = ReadJson(path);
+		const auto json = ReadJson(vfs, path);
 
 		leth::TileSet tileSet;
 		tileSet.tileWidth = json.at("tilewidth").get<std::uint32_t>();
@@ -60,7 +51,7 @@ namespace
 		if (tileSet.tileWidth == 0 || tileSet.tileHeight == 0 || tileSet.columns == 0 || tileSet.tileCount == 0)
 			throw std::runtime_error("invalid tileset dimensions");
 
-		tileSet.imagePath = ResolveImage(path.parent_path(), json.at("image").get<std::string>());
+		tileSet.imagePath = ResolvePath(path, json.at("image").get<std::string>());
 
 		const std::uint64_t rows = (static_cast<std::uint64_t>(tileSet.tileCount) + tileSet.columns - 1) / tileSet.columns;
 		const auto extent = [&](std::uint64_t count, std::uint64_t size) {
@@ -110,9 +101,9 @@ namespace
 		return layer;
 	}
 
-	leth::TileMap ReadMap(const std::filesystem::path &path)
+	leth::TileMap ReadMap(const leth::VirtualFileSystem &vfs, const std::string &path)
 	{
-		const auto json = ReadJson(path);
+		const auto json = ReadJson(vfs, path);
 
 		if (json.value("orientation", std::string()) != "orthogonal")
 			throw std::runtime_error("only orthogonal maps are supported");
@@ -131,7 +122,7 @@ namespace
 		if (map.width == 0 || map.height == 0 || map.tileWidth == 0 || map.tileHeight == 0)
 			throw std::runtime_error("invalid map dimensions");
 
-		map.tileSet = ReadTileSet(path.parent_path() / ToPath(tileSets[0].at("source").get<std::string>()));
+		map.tileSet = ReadTileSet(vfs, ResolvePath(path, tileSets[0].at("source").get<std::string>()));
 		if (map.tileSet.tileWidth != map.tileWidth || map.tileSet.tileHeight != map.tileHeight)
 			throw std::runtime_error("tileset and map tile sizes differ");
 
@@ -157,18 +148,18 @@ namespace
 
 namespace leth
 {
-	std::optional<TileMap> TiledLoader::Load(const std::filesystem::path &path)
+	std::optional<TileMap> TiledLoader::Load(const VirtualFileSystem &vfs, std::string_view path)
 	{
 		try
 		{
-			auto map = ReadMap(path);
-			LETH_CORE_INFO("[Tiled] Loaded {}: {}x{} tiles, {} layer(s).", path.filename().string(), map.width,
+			auto map = ReadMap(vfs, ResolvePath({}, path));
+			LETH_CORE_INFO("[Tiled] Loaded {}: {}x{} tiles, {} layer(s).", path, map.width,
 						   map.height, map.layers.size());
 			return map;
 		}
 		catch (const std::exception &error)
 		{
-			LETH_CORE_ERROR("[Tiled] Failed to load {}: {}", path.string(), error.what());
+			LETH_CORE_ERROR("[Tiled] Failed to load {}: {}", path, error.what());
 			return std::nullopt;
 		}
 	}

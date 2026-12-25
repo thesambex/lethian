@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "../CoreApi.hpp"
+#include "../Filesystem/VirtualFileSystem.hpp"
 
 namespace leth
 {
@@ -48,6 +49,7 @@ namespace leth
 		virtual void OnUpdate() = 0;
 
 	protected:
+		VirtualFileSystem vfs;
 		std::unique_ptr<class ADisplay> display;
 		std::unique_ptr<class ARHIDriver> rhi;
 

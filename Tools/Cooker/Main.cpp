@@ -5,6 +5,10 @@
 
 #include <nlohmann/json.hpp>
 
+#include <Lethian/Core/Utils/Logger.hpp>
+#include <Lethian/Platforms/Windows/WindowsStorage.hpp>
+
+#include "AssetCooker.hpp"
 #include "PakWritter.hpp"
 
 namespace
@@ -36,9 +40,30 @@ int main(int argc, char *argv[])
 	if (!inputFileArg || !outputFileArg)
 		return EXIT_FAILURE;
 
-	PakWritter pakWritter;
-
 	std::filesystem::path inputFilePath(inputFileArg);
+
+	if (std::filesystem::is_directory(inputFilePath))
+	{
+		leth::Logger::Initialize();
+
+		const auto source = leth::WindowsStorage().OpenDirectory(inputFilePath);
+		if (!source)
+			return EXIT_FAILURE;
+
+		const CookResult result = CookAssets(*source, outputFileArg);
+		if (!result.isSuccess)
+		{
+			std::cerr << result.error << '\n';
+			return EXIT_FAILURE;
+		}
+
+		std::cout << result.fileCount << " file(s) cooked.\n";
+		return EXIT_SUCCESS;
+	}
+
+	PakWritter pakWritter;
+	bool isSuccess = true;
+
 	std::filesystem::path basePath = inputFilePath.parent_path();
 
 	// ----	Parse asset_cooker ----
@@ -77,12 +102,14 @@ int main(int argc, char *argv[])
 		if (!item.contains("src") || !item["src"].is_string())
 		{
 			std::cerr << "Missing or invalid 'src' field.\n";
+			isSuccess = false;
 			continue;
 		}
 
 		if (!item.contains("dest") || !item["dest"].is_string())
 		{
 			std::cerr << "Missing or invalid 'dest' field.\n";
+			isSuccess = false;
 			continue;
 		}
 
@@ -92,22 +119,25 @@ int main(int argc, char *argv[])
 		if (srcPath.is_absolute())
 		{
 			std::cerr << "src must be a relative path: " << srcPath << '\n';
+			isSuccess = false;
 			continue;
 		}
 
 		if (destPath.is_absolute())
 		{
 			std::cerr << "dest must be a relative path: " << destPath << '\n';
+			isSuccess = false;
 			continue;
 		}
 
 		std::filesystem::path inPath = (basePath / srcPath).lexically_normal();
 		std::filesystem::path outPath = destPath.lexically_normal();
 
-		pakWritter.AddFile(inPath, outPath);
+		isSuccess = pakWritter.AddFile(inPath, outPath) && isSuccess;
 	}
 
-	pakWritter.Write(outputFileArg);
+	if (!isSuccess || !pakWritter.Write(outputFileArg))
+		return EXIT_FAILURE;
 
 	return EXIT_SUCCESS;
 }

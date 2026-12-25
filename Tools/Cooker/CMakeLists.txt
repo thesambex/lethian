@@ -1,18 +1,28 @@
-set(COOKER_SRC
-    Main.cpp
+set(COOK_SRC
+    AssetCooker.hpp
+    AssetCooker.cpp
     PakWritter.hpp
     PakWritter.cpp)
 
-source_group("Cooker" FILES ${COOKER_SRC})
+source_group("Cook" FILES ${COOK_SRC})
 
-add_executable(cooker ${COOKER_SRC})
+add_library(leth-cook STATIC ${COOK_SRC})
 
-target_include_directories(cooker
+target_include_directories(leth-cook
+    PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${ENGINE_DIR})
+
+target_link_libraries(leth-cook
+    PUBLIC
+    leth-core
     PRIVATE
-	${ENGINE_DIR})
+    liblz4)
+
+add_executable(cooker Main.cpp)
 
 target_link_libraries(cooker
     PRIVATE
-	leth-core
-    liblz4
+    leth-cook
+    leth-windows
     nlohmann_json::nlohmann_json)

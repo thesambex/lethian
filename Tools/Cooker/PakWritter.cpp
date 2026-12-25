@@ -1,5 +1,6 @@
 #include <fstream>
 #include <iostream>
+#include <limits>
 
 #include <lz4/lz4.h>
 
@@ -14,17 +15,22 @@ namespace
 	}
 } // namespace
 
-void PakWritter::AddFile(const std::filesystem::path &inputPath, const std::filesystem::path &path)
+bool PakWritter::AddFile(const std::filesystem::path &inputPath, const std::filesystem::path &path)
 {
 	std::ifstream file(inputPath, std::ios::binary);
 	if (!file)
 	{
 		std::cerr << "Failed to open input file." << std::endl;
-		return;
+		return false;
 	}
 
-	std::vector<char> data(std::istreambuf_iterator<char>(file), {});
+	const std::vector<char> data(std::istreambuf_iterator<char>(file), {});
+	return AddData(std::as_bytes(std::span(data)), PathToUtf8(path));
+}
 
+bool PakWritter::AddData(std::span<const std::byte> bytes, const std::string &storedPath)
+{
+	const std::span data(reinterpret_cast<const char *>(bytes.data()), bytes.size());
 	const std::size_t uncompressedSize = data.size();
 
 	int compressedSize = 0;
@@ -35,19 +41,16 @@ void PakWritter::AddFile(const std::filesystem::path &inputPath, const std::file
 	// assets) and tiny files: store the bytes raw in that case.
 	if (compressedSize <= 0 || static_cast<std::size_t>(compressedSize) >= uncompressedSize)
 	{
-		payload = std::move(data);
-		compressedSize = static_cast<int>(uncompressedSize);
+		payload.assign(data.begin(), data.end());
 		compressionMethod = 0;
 	}
-
-	const std::string storedPath = PathToUtf8(path);
 
 	leth::PakEntry entry{.offset = m_DataOffset,
 						 .uncompressedSize = uncompressedSize,
 						 .compressionMethod = compressionMethod,
 						 .pathLength = static_cast<std::uint32_t>(storedPath.size())};
 
-	entry.compressedSize = compressedSize;
+	entry.compressedSize = payload.size();
 
 	m_Entries.emplace_back(entry, storedPath);
 	m_DataOffset += static_cast<std::uint64_t>(payload.size());
@@ -55,15 +58,23 @@ void PakWritter::AddFile(const std::filesystem::path &inputPath, const std::file
 
 	std::cout << storedPath << ": " << uncompressedSize << " -> " << entry.compressedSize << " bytes ("
 			  << (compressionMethod == 0 ? "stored" : "lz4") << ")\n";
+
+	return true;
 }
 
-void PakWritter::Write(const std::filesystem::path &output)
+bool PakWritter::Write(const std::filesystem::path &output)
 {
 	std::ofstream file(output, std::ios::binary | std::ios::trunc);
 	if (!file)
 	{
 		std::cerr << "Failed to open output file." << std::endl;
-		return;
+		return false;
+	}
+
+	if (m_DataOffset > std::numeric_limits<std::uint32_t>::max())
+	{
+		std::cerr << "The package is larger than 4 GB." << std::endl;
+		return false;
 	}
 
 	leth::PakHeader header{.version = 1, .fileCount = static_cast<std::uint32_t>(m_Entries.size())};
@@ -92,10 +103,19 @@ void PakWritter::Write(const std::filesystem::path &output)
 	file.seekp(0);
 
 	file.write(reinterpret_cast<const char *>(&header), sizeof(leth::PakHeader));
+	file.close();
+
+	return !file.fail();
 }
 
-std::vector<char> PakWritter::Compress(const std::vector<char> &data, int &compressedSize)
+std::vector<char> PakWritter::Compress(std::span<const char> data, int &compressedSize)
 {
+	if (data.empty() || data.size() > LZ4_MAX_INPUT_SIZE)
+	{
+		compressedSize = 0;
+		return {};
+	}
+
 	const int sourceSize = static_cast<int>(data.size());
 	const int maxCompressedSize = LZ4_compressBound(sourceSize);
 

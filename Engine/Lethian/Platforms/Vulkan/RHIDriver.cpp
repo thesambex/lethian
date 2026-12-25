@@ -1,6 +1,6 @@
 #include <Lethian/Core/Platform/Display.hpp>
 #include <Lethian/Core/Engine/EngineFramework.hpp>
-#include <Lethian/Core/Utils/FileSystem.hpp>
+#include <Lethian/Core/Filesystem/VirtualFileSystem.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 #include <Lethian/Core/Defines.hpp>
 
@@ -109,7 +109,7 @@ namespace leth
 		vkCmdBeginRendering(cmds, &renderingInfo);
 	}
 
-	VkRHIDriver::VkRHIDriver(ADisplay *display) : ARHIDriver(display)
+	VkRHIDriver::VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs) : ARHIDriver(display), m_Vfs(vfs)
 	{
 	}
 
@@ -224,10 +224,32 @@ namespace leth
 
 	bool VkRHIDriver::CreateSceneResources()
 	{
-		const std::filesystem::path shaderDir = FileSystem::GetExecutableDir() / "shaders";
+		const std::array spriteFormats = {
+			m_SwapchainCtx->GetFormat(),
+#if ENV_EDITOR
+			VkViewportTarget::ColorFormat,
+#endif // ENV_EDITOR
+		};
 
-		VkPipelineDesc pipelineDesc{.vertexShader = shaderDir / "vertex.spv",
-									.fragmentShader = shaderDir / "fragment.spv",
+		m_SpriteRenderer = new VkSpriteRenderer(m_DeviceCtx);
+		if (!m_SpriteRenderer->Create(spriteFormats))
+			return false;
+
+		constexpr std::string_view vertexPath = "shaders/vertex.spv";
+		constexpr std::string_view fragmentPath = "shaders/fragment.spv";
+		if (!m_Vfs.Exists(vertexPath) || !m_Vfs.Exists(fragmentPath))
+		{
+			LETH_CORE_WARN("[Vulkan] The project has no triangle shaders, skipping.");
+			return true;
+		}
+
+		const auto vertexShader = m_Vfs.Read(vertexPath);
+		const auto fragmentShader = m_Vfs.Read(fragmentPath);
+		if (!vertexShader || !fragmentShader)
+			return false;
+
+		VkPipelineDesc pipelineDesc{.vertexShader = vertexShader->GetData(),
+									.fragmentShader = fragmentShader->GetData(),
 									.colorFormat = m_SwapchainCtx->GetFormat(),
 									.bindings = VertexBindings,
 									.attributes = VertexAttributes};
@@ -243,17 +265,6 @@ namespace leth
 		if (!m_ViewportPipeline->Create(pipelineDesc))
 			return false;
 #endif // ENV_EDITOR
-
-		const std::array spriteFormats = {
-			m_SwapchainCtx->GetFormat(),
-#if ENV_EDITOR
-			VkViewportTarget::ColorFormat,
-#endif // ENV_EDITOR
-		};
-
-		m_SpriteRenderer = new VkSpriteRenderer(m_DeviceCtx);
-		if (!m_SpriteRenderer->Create(shaderDir, spriteFormats))
-			return false;
 
 		m_VertexBuffer = new VkBufferCtx(m_DeviceCtx);
 		return m_VertexBuffer->Create(std::as_bytes(std::span(TriangleVertices)), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
@@ -377,13 +388,13 @@ namespace leth
 		return true;
 	}
 
-	void VkRHIDriver::DrawScene(VkCommandBuffer cmds, const VkPipelineCtx &pipeline, VkFormat format,
+	void VkRHIDriver::DrawScene(VkCommandBuffer cmds, const VkPipelineCtx *pipeline, VkFormat format,
 								const VkExtent2D &extent)
 	{
 		if (!m_SpriteRenderer->IsEmpty())
 			m_SpriteRenderer->Draw(cmds, format, extent);
-		else
-			DrawTriangle(cmds, pipeline, extent);
+		else if (pipeline)
+			DrawTriangle(cmds, *pipeline, extent);
 	}
 
 	void VkRHIDriver::DrawTriangle(VkCommandBuffer cmds, const VkPipelineCtx &pipeline, const VkExtent2D &extent)
@@ -403,7 +414,7 @@ namespace leth
 
 		TransitionImage(cmds, image.image, UndefinedState, ColorAttachmentState);
 		BeginColorPass(cmds, image.imageView, m_SwapchainCtx->GetExtent(), color);
-		DrawScene(cmds, *m_Pipeline, m_SwapchainCtx->GetFormat(), m_SwapchainCtx->GetExtent());
+		DrawScene(cmds, m_Pipeline, m_SwapchainCtx->GetFormat(), m_SwapchainCtx->GetExtent());
 		vkCmdEndRendering(cmds);
 		TransitionImage(cmds, image.image, ColorAttachmentState, PresentState);
 	}
@@ -426,7 +437,7 @@ namespace leth
 
 		TransitionImage(cmds, m_ViewportTarget->GetImage(), discardedState, ColorAttachmentState);
 		BeginColorPass(cmds, m_ViewportTarget->GetColorView(), m_ViewportTarget->GetExtent(), color);
-		DrawScene(cmds, *m_ViewportPipeline, VkViewportTarget::ColorFormat, m_ViewportTarget->GetExtent());
+		DrawScene(cmds, m_ViewportPipeline, VkViewportTarget::ColorFormat, m_ViewportTarget->GetExtent());
 		vkCmdEndRendering(cmds);
 		TransitionImage(cmds, m_ViewportTarget->GetImage(), ColorAttachmentState, sampledState);
 	}

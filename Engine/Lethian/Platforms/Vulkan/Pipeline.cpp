@@ -1,4 +1,3 @@
-#include <Lethian/Core/Utils/FileSystem.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 
 #include <array>
@@ -58,20 +57,19 @@ namespace leth
 		vkCmdSetPrimitiveTopology(cmds, state.topology);
 	}
 
-	VkShaderModule VkPipelineCtx::LoadShader(const std::filesystem::path &path) const
+	VkShaderModule VkPipelineCtx::LoadShader(std::span<const std::byte> data) const
 	{
-		const auto data = FileSystem::ReadBinary(path);
-		if (!data || data->empty() || data->size() % sizeof(std::uint32_t) != 0)
+		if (data.empty() || data.size() % sizeof(std::uint32_t) != 0)
 		{
-			LETH_CORE_CRITICAL("[Vulkan] Failed to read shader: {}", path.string());
+			LETH_CORE_CRITICAL("[Vulkan] Invalid shader size: {}", data.size());
 			return VK_NULL_HANDLE;
 		}
 
-		std::vector<std::uint32_t> code(data->size() / sizeof(std::uint32_t));
-		std::memcpy(code.data(), data->data(), data->size());
+		std::vector<std::uint32_t> code(data.size() / sizeof(std::uint32_t));
+		std::memcpy(code.data(), data.data(), data.size());
 
 		const VkShaderModuleCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-												  .codeSize = data->size(),
+												  .codeSize = data.size(),
 												  .pCode = code.data()};
 
 		VkShaderModule shader = VK_NULL_HANDLE;

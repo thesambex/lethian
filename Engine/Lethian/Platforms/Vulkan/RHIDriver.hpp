@@ -14,6 +14,7 @@
 namespace leth
 {
 	class ADisplay;
+	class VirtualFileSystem;
 
 #if ENV_EDITOR
 	struct VkEditorContext
@@ -31,7 +32,7 @@ namespace leth
 	class LETH_VULKAN_API VkRHIDriver : public ARHIDriver
 	{
 	public:
-		explicit VkRHIDriver(ADisplay *display);
+		VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs);
 		~VkRHIDriver();
 
 		bool Initialize() override;
@@ -68,7 +69,7 @@ namespace leth
 		bool DrawFrame();
 
 		void RecordScene(const VkClearColorValue &color);
-		void DrawScene(VkCommandBuffer cmds, const class VkPipelineCtx &pipeline, VkFormat format,
+		void DrawScene(VkCommandBuffer cmds, const class VkPipelineCtx *pipeline, VkFormat format,
 					   const VkExtent2D &extent);
 		void DrawTriangle(VkCommandBuffer cmds, const class VkPipelineCtx &pipeline, const VkExtent2D &extent);
 
@@ -78,6 +79,8 @@ namespace leth
 #endif // ENV_EDITOR
 
 	private:
+		const VirtualFileSystem &m_Vfs;
+
 		bool m_IsValidationLayersEnabled = false;
 		bool m_IsSwapchainDirty = false;
 

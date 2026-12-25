@@ -3,7 +3,9 @@ set(WINDOWS_SRC
     Window.hpp
     Window.cpp
     WindowCallback.hpp
-    WindowCallback.cpp)
+    WindowCallback.cpp
+    WindowsStorage.hpp
+    WindowsStorage.cpp)
 
 source_group("Windows" FILES ${WINDOWS_SRC})
 

@@ -18,15 +18,7 @@ set(ASSET_SRC
     Assets/Asset.cpp
     Assets/Image.hpp
     Assets/TiledLoader.hpp
-    Assets/TiledLoader.cpp
-    Assets/PakReader.hpp
-    Assets/PakReader.cpp)
-
-if(WIN32)
-    list(APPEND ASSET_SRC
-        Assets/WinPakReader.hpp
-        Assets/WinPakReader.cpp)
-endif()
+    Assets/TiledLoader.cpp)
 
 source_group("Core/Assets" FILES ${ASSET_SRC})
 
@@ -80,6 +72,17 @@ set(RHI_SRC
 
 source_group("Core/RHI" FILES ${RHI_SRC})
 
+set(FILESYSTEM_SRC
+    Filesystem/FileData.hpp
+    Filesystem/FileSource.hpp
+    Filesystem/PlatformStorage.hpp
+    Filesystem/PakSource.hpp
+    Filesystem/PakSource.cpp
+    Filesystem/VirtualFileSystem.hpp
+    Filesystem/VirtualFileSystem.cpp)
+
+source_group("Core/Filesystem" FILES ${FILESYSTEM_SRC})
+
 if(ENABLE_DLL)
     add_library(leth-core
         SHARED
@@ -90,7 +93,8 @@ if(ENABLE_DLL)
         ${UTILS_SRC}
         ${RHI_SRC}
         ${MATH_SRC}
-        ${SCENE_2D})
+        ${SCENE_2D}
+        ${FILESYSTEM_SRC})
 
     target_compile_definitions(leth-core
         PUBLIC ENABLE_DLL
@@ -105,7 +109,8 @@ else()
         ${UTILS_SRC}
         ${RHI_SRC}
         ${MATH_SRC}
-        ${SCENE_2D})
+        ${SCENE_2D}
+        ${FILESYSTEM_SRC})
 endif()
 
 target_include_directories(leth-core

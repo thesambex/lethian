@@ -1,9 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 
 #include <imgui.h>
 #include <vulkan/vulkan.h>
+
+#include "../Deploy/CookJob.hpp"
 
 namespace leth
 {
@@ -14,7 +17,7 @@ namespace leth
 class StudioWindow
 {
 public:
-	StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi);
+	StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const std::filesystem::path &dataDir);
 	~StudioWindow();
 
 	StudioWindow(const StudioWindow &) = delete;
@@ -24,6 +27,7 @@ public:
 	void Present();
 
 private:
+	void DrawMenuBar();
 	void DrawDockSpace();
 	void DrawViewport();
 	void DrawTestPanel();
@@ -33,6 +37,9 @@ private:
 private:
 	leth::Window &m_Window;
 	leth::VkRHIDriver &m_Rhi;
+
+	std::filesystem::path m_DataDir;
+	CookJob m_CookJob;
 
 	bool m_IsWin32Ready = false;
 	bool m_IsVulkanReady = false;

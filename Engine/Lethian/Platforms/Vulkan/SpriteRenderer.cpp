@@ -9,6 +9,9 @@
 #include "Device.hpp"
 #include "SpriteRenderer.hpp"
 
+#include <SpriteVertex.h>
+#include <SpriteFragment.h>
+
 namespace leth
 {
 	struct SpriteView
@@ -62,7 +65,7 @@ namespace leth
 		vkDestroyDescriptorSetLayout(device, m_SetLayout, nullptr);
 	}
 
-	bool VkSpriteRenderer::Create(const std::filesystem::path &shaderDir, std::span<const VkFormat> colorFormats)
+	bool VkSpriteRenderer::Create(std::span<const VkFormat> colorFormats)
 	{
 		if (!CreateSetLayout() || !m_CornerBuffer.Create(std::as_bytes(std::span(SpriteCorners)),
 														 VK_BUFFER_USAGE_VERTEX_BUFFER_BIT))
@@ -74,8 +77,8 @@ namespace leth
 		for (const VkFormat format : colorFormats)
 		{
 			auto pipeline = std::make_unique<VkPipelineCtx>(m_DeviceCtx);
-			if (!pipeline->Create({.vertexShader = shaderDir / "sprite.vert.spv",
-								   .fragmentShader = shaderDir / "sprite.frag.spv",
+			if (!pipeline->Create({.vertexShader = std::as_bytes(std::span(SpriteVertexShader)),
+								   .fragmentShader = std::as_bytes(std::span(SpriteFragmentShader)),
 								   .colorFormat = format,
 								   .bindings = SpriteBindings,
 								   .attributes = SpriteAttributes,
