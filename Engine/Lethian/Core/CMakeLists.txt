@@ -50,12 +50,12 @@ set(RHI_SRC
     RHI/Device.hpp
     RHI/RHIDriver.hpp
     RHI/RHIDriver.cpp
-	RHI/Swapchain.hpp
-	RHI/ShaderRegistry.hpp
-	RHI/ShaderRegistry.cpp
-	RHI/Shader.hpp
-	RHI/Shader.cpp
-	RHI/CommandBuffer.hpp)
+    RHI/Swapchain.hpp
+    RHI/ShaderRegistry.hpp
+    RHI/ShaderRegistry.cpp
+    RHI/Shader.hpp
+    RHI/Shader.cpp
+    RHI/CommandBuffer.hpp)
 
 source_group("Core/RHI" FILES ${RHI_SRC})
 
@@ -85,15 +85,8 @@ endif()
 
 target_include_directories(leth-core
     PRIVATE
-    ${VENDOR_DIR}/lz4/include
     ${ENGINE_DIR})
 
-target_link_directories(leth-core
-    PRIVATE
-    ${VENDOR_DIR}/lz4/lib)
-
 target_link_libraries(leth-core
-    PRIVATE
-    liblz4
-    PUBLIC
-    spdlog::spdlog)
+    PUBLIC spdlog::spdlog
+    PRIVATE liblz4)

@@ -26,6 +26,12 @@ option(ENABLE_DLL "Enable Dll Build" ON)
 set(VENDOR_DIR ${CMAKE_SOURCE_DIR}/Vendor)
 set(ENGINE_DIR ${CMAKE_SOURCE_DIR}/Engine)
 
+add_library(liblz4 SHARED IMPORTED GLOBAL)
+set_target_properties(liblz4 PROPERTIES
+    IMPORTED_IMPLIB ${VENDOR_DIR}/lz4/lib/liblz4.lib
+    IMPORTED_LOCATION ${VENDOR_DIR}/lz4/lib/liblz4.dll
+    INTERFACE_INCLUDE_DIRECTORIES ${VENDOR_DIR}/lz4/include)
+
 add_subdirectory(Engine)
 add_subdirectory(Studio)
 add_subdirectory(Tools)

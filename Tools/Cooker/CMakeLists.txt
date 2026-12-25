@@ -9,12 +9,7 @@ add_executable(cooker ${COOKER_SRC})
 
 target_include_directories(cooker
     PRIVATE
-    ${VENDOR_DIR}/lz4/include
 	${ENGINE_DIR})
-
-target_link_directories(cooker
-    PRIVATE
-    ${VENDOR_DIR}/lz4/lib)
 
 target_link_libraries(cooker
     PRIVATE
