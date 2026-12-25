@@ -55,15 +55,8 @@ namespace leth
 			return m_QueueFamilies;
 		}
 
-		[[nodiscard]] const VkPhysicalDevice &GetPhysical() const
-		{
-			return physicalDevice;
-		}
-
-		[[nodiscard]] const VkDevice &GetLogical() const
-		{
-			return logicalDevice;
-		};
+		[[nodiscard]] std::optional<std::uint32_t> FindMemoryType(std::uint32_t typeBits,
+																  VkMemoryPropertyFlags properties) const;
 
 	private:
 		[[nodiscard]] static QueueFamilyIndices FindQueueFamilies(const VkPhysicalDevice &device,

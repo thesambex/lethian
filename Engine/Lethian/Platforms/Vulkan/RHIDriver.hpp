@@ -56,7 +56,10 @@ namespace leth
 		bool CheckValidationLayerSupport();
 		bool CreateSurface();
 
-		void RecordClear(const VkClearColorValue &color);
+		bool CreateSceneResources();
+
+		void RecordScene(const VkClearColorValue &color);
+		void DrawTriangle(VkCommandBuffer cmds, const class VkPipelineCtx &pipeline, const VkExtent2D &extent);
 
 #if ENV_EDITOR
 		void RecordViewport(const VkClearColorValue &color);
@@ -77,9 +80,12 @@ namespace leth
 		class VkDeviceCtx *m_DeviceCtx = nullptr;
 		class VkSwapchainCtx *m_SwapchainCtx = nullptr;
 		class VkCmdBufferCtx *m_CmdBuffer = nullptr;
+		class VkPipelineCtx *m_Pipeline = nullptr;
+		class VkBufferCtx *m_VertexBuffer = nullptr;
 
 #if ENV_EDITOR
 		class VkViewportTarget *m_ViewportTarget = nullptr;
+		class VkPipelineCtx *m_ViewportPipeline = nullptr;
 		OverlayCallback m_OverlayCallback;
 #endif // ENV_EDITOR
 	};

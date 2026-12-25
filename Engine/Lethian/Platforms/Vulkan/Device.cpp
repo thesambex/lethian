@@ -234,6 +234,21 @@ namespace leth
 		return queueCount > 0;
 	}
 
+	std::optional<std::uint32_t> VkDeviceCtx::FindMemoryType(std::uint32_t typeBits,
+															 VkMemoryPropertyFlags properties) const
+	{
+		VkPhysicalDeviceMemoryProperties memory{};
+		vkGetPhysicalDeviceMemoryProperties(physicalDevice, &memory);
+
+		for (std::uint32_t i = 0; i < memory.memoryTypeCount; ++i)
+		{
+			if ((typeBits & (1u << i)) && (memory.memoryTypes[i].propertyFlags & properties) == properties)
+				return i;
+		}
+
+		return std::nullopt;
+	}
+
 	VkQueue VkDeviceCtx::GetVkQueue(std::uint32_t familyIndex, std::uint32_t queueIndex)
 	{
 		const VkDeviceQueueInfo2 queueInfo{.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_INFO_2,

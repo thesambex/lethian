@@ -10,6 +10,8 @@ set(VULKAN_SRC
     Swapchain.cpp
 	Pipeline.hpp
 	Pipeline.cpp
+	Buffer.hpp
+	Buffer.cpp
 	CommandBuffer.hpp
 	CommandBuffer.cpp
 	ViewportTarget.hpp

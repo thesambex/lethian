@@ -83,16 +83,9 @@ namespace leth
 		VkMemoryRequirements requirements{};
 		vkGetImageMemoryRequirements(device, m_Image, &requirements);
 
-		VkPhysicalDeviceMemoryProperties properties{};
-		vkGetPhysicalDeviceMemoryProperties(m_DeviceCtx->GetPhysicalDevice(), &properties);
-
-		std::uint32_t memoryType = 0;
-		while (memoryType < properties.memoryTypeCount &&
-			   (!(requirements.memoryTypeBits & (1u << memoryType)) ||
-				!(properties.memoryTypes[memoryType].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)))
-			++memoryType;
-
-		if (memoryType == properties.memoryTypeCount)
+		const auto memoryType =
+			m_DeviceCtx->FindMemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+		if (!memoryType)
 		{
 			LETH_CORE_ERROR("[Vulkan] No device local memory available for the viewport image.");
 			return false;
@@ -100,7 +93,7 @@ namespace leth
 
 		const VkMemoryAllocateInfo allocateInfo{.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
 												.allocationSize = requirements.size,
-												.memoryTypeIndex = memoryType};
+												.memoryTypeIndex = *memoryType};
 
 		if (const VkResult result = vkAllocateMemory(device, &allocateInfo, nullptr, &m_Memory); result != VK_SUCCESS)
 		{

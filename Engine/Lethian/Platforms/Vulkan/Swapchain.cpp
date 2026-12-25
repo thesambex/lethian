@@ -201,7 +201,7 @@ namespace leth
 				return false;
 			}
 
-			m_Images.push_back({.imageIndex = i, .image = images[i], .imageView = imageView});
+			m_Images.push_back({.image = images[i], .imageView = imageView});
 		}
 
 		return true;

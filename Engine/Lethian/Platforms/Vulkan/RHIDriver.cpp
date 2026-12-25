@@ -1,10 +1,14 @@
 #include <Lethian/Core/Platform/Display.hpp>
 #include <Lethian/Core/Engine/EngineFramework.hpp>
+#include <Lethian/Core/Utils/FileSystem.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
 #include <Lethian/Core/Defines.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstring>
+#include <span>
 #include <vector>
 
 #include <vulkan/vk_enum_string_helper.h>
@@ -12,12 +16,33 @@
 #include "Device.hpp"
 #include "Swapchain.hpp"
 #include "CommandBuffer.hpp"
+#include "Pipeline.hpp"
+#include "Buffer.hpp"
 #include "ViewportTarget.hpp"
 #include "RHIDriver.hpp"
 
 namespace leth
 {
 	const std::vector requiredValidationLayers = {"VK_LAYER_KHRONOS_validation"};
+
+	struct Vertex
+	{
+		std::array<float, 3> position;
+		std::array<float, 4> color;
+	};
+
+	constexpr std::array TriangleVertices = {Vertex{.position = {0.f, -0.5f, 0.f}, .color = {1.f, 0.f, 0.f, 1.f}},
+											 Vertex{.position = {0.5f, 0.5f, 0.f}, .color = {0.f, 1.f, 0.f, 1.f}},
+											 Vertex{.position = {-0.5f, 0.5f, 0.f}, .color = {0.f, 0.f, 1.f, 1.f}}};
+
+	constexpr std::array VertexBindings = {VkVertexInputBindingDescription{
+		.binding = 0, .stride = sizeof(Vertex), .inputRate = VK_VERTEX_INPUT_RATE_VERTEX}};
+
+	constexpr std::array VertexAttributes = {
+		VkVertexInputAttributeDescription{
+			.location = 0, .binding = 0, .format = VK_FORMAT_R32G32B32_SFLOAT, .offset = offsetof(Vertex, position)},
+		VkVertexInputAttributeDescription{
+			.location = 1, .binding = 0, .format = VK_FORMAT_R32G32B32A32_SFLOAT, .offset = offsetof(Vertex, color)}};
 
 	struct ImageState
 	{
@@ -95,7 +120,25 @@ namespace leth
 			m_CmdBuffer = nullptr;
 		}
 
+		if (m_VertexBuffer)
+		{
+			delete m_VertexBuffer;
+			m_VertexBuffer = nullptr;
+		}
+
+		if (m_Pipeline)
+		{
+			delete m_Pipeline;
+			m_Pipeline = nullptr;
+		}
+
 #if ENV_EDITOR
+		if (m_ViewportPipeline)
+		{
+			delete m_ViewportPipeline;
+			m_ViewportPipeline = nullptr;
+		}
+
 		if (m_ViewportTarget)
 		{
 			delete m_ViewportTarget;
@@ -169,7 +212,33 @@ namespace leth
 		m_ViewportTarget = new VkViewportTarget(m_DeviceCtx);
 #endif // ENV_EDITOR
 
-		return true;
+		return CreateSceneResources();
+	}
+
+	bool VkRHIDriver::CreateSceneResources()
+	{
+		const std::filesystem::path shaderDir = FileSystem::GetExecutableDir() / "shaders";
+
+		VkPipelineDesc pipelineDesc{.vertexShader = shaderDir / "vertex.spv",
+									.fragmentShader = shaderDir / "fragment.spv",
+									.colorFormat = m_SwapchainCtx->GetFormat(),
+									.bindings = VertexBindings,
+									.attributes = VertexAttributes};
+
+		m_Pipeline = new VkPipelineCtx(m_DeviceCtx);
+		if (!m_Pipeline->Create(pipelineDesc))
+			return false;
+
+#if ENV_EDITOR
+		pipelineDesc.colorFormat = VkViewportTarget::ColorFormat;
+
+		m_ViewportPipeline = new VkPipelineCtx(m_DeviceCtx);
+		if (!m_ViewportPipeline->Create(pipelineDesc))
+			return false;
+#endif // ENV_EDITOR
+
+		m_VertexBuffer = new VkBufferCtx(m_DeviceCtx);
+		return m_VertexBuffer->Create(std::as_bytes(std::span(TriangleVertices)), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 	}
 
 	bool VkRHIDriver::RenderFrame()
@@ -213,7 +282,7 @@ namespace leth
 
 		m_CmdBuffer->Begin();
 
-		constexpr VkClearColorValue clearColor{.float32 = {0.f, 1.f, 0.f, 1.f}};
+		constexpr VkClearColorValue clearColor{.float32 = {0.02f, 0.02f, 0.02f, 1.f}};
 
 #if ENV_EDITOR
 		if (m_OverlayCallback)
@@ -223,7 +292,7 @@ namespace leth
 		}
 		else
 #endif // ENV_EDITOR
-			RecordClear(clearColor);
+			RecordScene(clearColor);
 
 		m_CmdBuffer->End();
 
@@ -247,13 +316,24 @@ namespace leth
 		return true;
 	}
 
-	void VkRHIDriver::RecordClear(const VkClearColorValue &color)
+	void VkRHIDriver::DrawTriangle(VkCommandBuffer cmds, const VkPipelineCtx &pipeline, const VkExtent2D &extent)
+	{
+		const VkBuffer vertexBuffer = m_VertexBuffer->GetBuffer();
+		constexpr VkDeviceSize offset = 0;
+
+		pipeline.Bind(cmds, {.extent = extent});
+		vkCmdBindVertexBuffers(cmds, 0, 1, &vertexBuffer, &offset);
+		vkCmdDraw(cmds, static_cast<std::uint32_t>(TriangleVertices.size()), 1, 0, 0);
+	}
+
+	void VkRHIDriver::RecordScene(const VkClearColorValue &color)
 	{
 		const VkCommandBuffer cmds = m_CmdBuffer->GetCurrentFrame().cmds;
 		const auto &image = m_SwapchainCtx->GetImage(m_SwapchainCtx->GetCurrentImageIndex());
 
 		TransitionImage(cmds, image.image, UndefinedState, ColorAttachmentState);
 		BeginColorPass(cmds, image.imageView, m_SwapchainCtx->GetExtent(), color);
+		DrawTriangle(cmds, *m_Pipeline, m_SwapchainCtx->GetExtent());
 		vkCmdEndRendering(cmds);
 		TransitionImage(cmds, image.image, ColorAttachmentState, PresentState);
 	}
@@ -276,6 +356,7 @@ namespace leth
 
 		TransitionImage(cmds, m_ViewportTarget->GetImage(), discardedState, ColorAttachmentState);
 		BeginColorPass(cmds, m_ViewportTarget->GetColorView(), m_ViewportTarget->GetExtent(), color);
+		DrawTriangle(cmds, *m_ViewportPipeline, m_ViewportTarget->GetExtent());
 		vkCmdEndRendering(cmds);
 		TransitionImage(cmds, m_ViewportTarget->GetImage(), ColorAttachmentState, sampledState);
 	}
