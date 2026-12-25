@@ -21,10 +21,15 @@ namespace leth
 
 	bool VkBufferCtx::Create(std::span<const std::byte> data, VkBufferUsageFlags usage)
 	{
+		return Create(data.size(), usage) && Write(data);
+	}
+
+	bool VkBufferCtx::Create(std::size_t size, VkBufferUsageFlags usage)
+	{
 		const VkDevice device = m_DeviceCtx->GetLogicalDevice();
 
 		const VkBufferCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-											.size = data.size(),
+											.size = size,
 											.usage = usage,
 											.sharingMode = VK_SHARING_MODE_EXCLUSIVE};
 
@@ -60,6 +65,13 @@ namespace leth
 			LETH_CORE_CRITICAL("[Vulkan] Failed to bind buffer memory: {}", string_VkResult(result));
 			return false;
 		}
+
+		return true;
+	}
+
+	bool VkBufferCtx::Write(std::span<const std::byte> data)
+	{
+		const VkDevice device = m_DeviceCtx->GetLogicalDevice();
 
 		void *mapped = nullptr;
 		if (const VkResult result = vkMapMemory(device, m_Memory, 0, VK_WHOLE_SIZE, 0, &mapped); result != VK_SUCCESS)

@@ -16,6 +16,9 @@ source_group("Core" FILES ${CORE_SRC})
 set(ASSET_SRC
     Assets/Asset.hpp
     Assets/Asset.cpp
+    Assets/Image.hpp
+    Assets/TiledLoader.hpp
+    Assets/TiledLoader.cpp
     Assets/PakReader.hpp
     Assets/PakReader.cpp)
 
@@ -46,10 +49,28 @@ set(UTILS_SRC
 
 source_group("Core/Utils" FILES ${UTILS_SRC})
 
+set(MATH_SRC
+    Math/Vector2.hpp)
+
+source_group("Core/Math" FILES ${MATH_SRC})
+
+set(SCENE_2D
+    Scene/2D/Tiles.hpp
+    Scene/2D/Tiles.cpp
+    Scene/2D/Scene2d.hpp
+    Scene/2D/Scene2d.cpp
+    Scene/2D/Camera2D.hpp
+    Scene/2D/Camera2D.cpp
+    Scene/2D/Renderer2D.hpp
+    Scene/2D/Renderer2D.cpp)
+
+source_group("Core/Scene/2D" FILES ${SCENE_2D})
+
 set(RHI_SRC
     RHI/Device.hpp
     RHI/RHIDriver.hpp
     RHI/RHIDriver.cpp
+    RHI/Sprite.hpp
     RHI/Swapchain.hpp
     RHI/ShaderRegistry.hpp
     RHI/ShaderRegistry.cpp
@@ -67,7 +88,9 @@ if(ENABLE_DLL)
         ${PLATFORM_SRC}
         ${ENGINE_SRC}
         ${UTILS_SRC}
-        ${RHI_SRC})
+        ${RHI_SRC}
+        ${MATH_SRC}
+        ${SCENE_2D})
 
     target_compile_definitions(leth-core
         PUBLIC ENABLE_DLL
@@ -80,7 +103,9 @@ else()
         ${PLATFORM_SRC}
         ${ENGINE_SRC}
         ${UTILS_SRC}
-        ${RHI_SRC})
+        ${RHI_SRC}
+        ${MATH_SRC}
+        ${SCENE_2D})
 endif()
 
 target_include_directories(leth-core
@@ -89,4 +114,4 @@ target_include_directories(leth-core
 
 target_link_libraries(leth-core
     PUBLIC spdlog::spdlog
-    PRIVATE liblz4)
+    PRIVATE liblz4 nlohmann_json::nlohmann_json)

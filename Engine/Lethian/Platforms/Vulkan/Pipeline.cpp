@@ -30,7 +30,7 @@ namespace leth
 		const VkShaderModule vertex = LoadShader(desc.vertexShader);
 		const VkShaderModule fragment = LoadShader(desc.fragmentShader);
 
-		const bool isCreated = vertex != VK_NULL_HANDLE && fragment != VK_NULL_HANDLE && CreateLayout() &&
+		const bool isCreated = vertex != VK_NULL_HANDLE && fragment != VK_NULL_HANDLE && CreateLayout(desc) &&
 							   CreatePipeline(desc, vertex, fragment);
 
 		vkDestroyShaderModule(device, fragment, nullptr);
@@ -86,9 +86,14 @@ namespace leth
 		return shader;
 	}
 
-	bool VkPipelineCtx::CreateLayout()
+	bool VkPipelineCtx::CreateLayout(const VkPipelineDesc &desc)
 	{
-		const VkPipelineLayoutCreateInfo createInfo{.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+		const VkPipelineLayoutCreateInfo createInfo{
+			.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+			.setLayoutCount = static_cast<std::uint32_t>(desc.setLayouts.size()),
+			.pSetLayouts = desc.setLayouts.data(),
+			.pushConstantRangeCount = static_cast<std::uint32_t>(desc.pushConstants.size()),
+			.pPushConstantRanges = desc.pushConstants.data()};
 
 		if (const VkResult result =
 				vkCreatePipelineLayout(m_DeviceCtx->GetLogicalDevice(), &createInfo, nullptr, &m_Layout);
@@ -138,7 +143,13 @@ namespace leth
 			.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT};
 
 		const VkPipelineColorBlendAttachmentState blendAttachment{
-			.blendEnable = VK_FALSE,
+			.blendEnable = desc.isBlendEnabled ? VK_TRUE : VK_FALSE,
+			.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
+			.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+			.colorBlendOp = VK_BLEND_OP_ADD,
+			.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
+			.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+			.alphaBlendOp = VK_BLEND_OP_ADD,
 			.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT |
 							  VK_COLOR_COMPONENT_A_BIT};
 

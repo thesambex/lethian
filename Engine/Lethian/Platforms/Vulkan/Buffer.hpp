@@ -19,6 +19,8 @@ namespace leth
 		VkBufferCtx &operator=(const VkBufferCtx &) = delete;
 
 		[[nodiscard]] bool Create(std::span<const std::byte> data, VkBufferUsageFlags usage);
+		[[nodiscard]] bool Create(std::size_t size, VkBufferUsageFlags usage);
+		[[nodiscard]] bool Write(std::span<const std::byte> data);
 
 		[[nodiscard]] VkBuffer GetBuffer() const
 		{

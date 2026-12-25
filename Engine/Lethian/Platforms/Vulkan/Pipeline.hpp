@@ -18,6 +18,11 @@ namespace leth
 
 		std::span<const VkVertexInputBindingDescription> bindings;
 		std::span<const VkVertexInputAttributeDescription> attributes;
+
+		std::span<const VkDescriptorSetLayout> setLayouts;
+		std::span<const VkPushConstantRange> pushConstants;
+
+		bool isBlendEnabled = false;
 	};
 
 	struct VkPipelineState
@@ -41,9 +46,14 @@ namespace leth
 
 		void Bind(VkCommandBuffer cmds, const VkPipelineState &state) const;
 
+		[[nodiscard]] VkPipelineLayout GetLayout() const
+		{
+			return m_Layout;
+		}
+
 	private:
 		[[nodiscard]] VkShaderModule LoadShader(const std::filesystem::path &path) const;
-		[[nodiscard]] bool CreateLayout();
+		[[nodiscard]] bool CreateLayout(const VkPipelineDesc &desc);
 		[[nodiscard]] bool CreatePipeline(const VkPipelineDesc &desc, VkShaderModule vertex, VkShaderModule fragment);
 
 	private:

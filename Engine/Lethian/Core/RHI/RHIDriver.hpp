@@ -1,10 +1,15 @@
 #pragma once
 
+#include <span>
+
 #include "../CoreApi.hpp"
+#include "Sprite.hpp"
 
 namespace leth
 {
 	class ADisplay;
+	struct Camera2D;
+	struct Image;
 
 	class LETH_CORE_API ARHIDriver
 	{
@@ -14,6 +19,14 @@ namespace leth
 
 		[[nodiscard]] virtual bool Initialize() = 0;
 		[[nodiscard]] virtual bool RenderFrame() = 0;
+
+		[[nodiscard]] virtual Vector2 GetRenderSize() const = 0;
+
+		[[nodiscard]] virtual TextureHandle CreateTexture(const Image &image) = 0;
+		virtual void DestroyTexture(TextureHandle texture) = 0;
+
+		virtual void SubmitSprites(const Camera2D &camera, std::span<const SpriteInstance> sprites,
+								   std::span<const SpriteBatch> batches) = 0;
 
 	protected:
 		ADisplay *display = nullptr;

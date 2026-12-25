@@ -18,6 +18,7 @@
 #include "CommandBuffer.hpp"
 #include "Pipeline.hpp"
 #include "Buffer.hpp"
+#include "SpriteRenderer.hpp"
 #include "ViewportTarget.hpp"
 #include "RHIDriver.hpp"
 
@@ -118,6 +119,12 @@ namespace leth
 		{
 			delete m_CmdBuffer;
 			m_CmdBuffer = nullptr;
+		}
+
+		if (m_SpriteRenderer)
+		{
+			delete m_SpriteRenderer;
+			m_SpriteRenderer = nullptr;
 		}
 
 		if (m_VertexBuffer)
@@ -237,11 +244,62 @@ namespace leth
 			return false;
 #endif // ENV_EDITOR
 
+		const std::array spriteFormats = {
+			m_SwapchainCtx->GetFormat(),
+#if ENV_EDITOR
+			VkViewportTarget::ColorFormat,
+#endif // ENV_EDITOR
+		};
+
+		m_SpriteRenderer = new VkSpriteRenderer(m_DeviceCtx);
+		if (!m_SpriteRenderer->Create(shaderDir, spriteFormats))
+			return false;
+
 		m_VertexBuffer = new VkBufferCtx(m_DeviceCtx);
 		return m_VertexBuffer->Create(std::as_bytes(std::span(TriangleVertices)), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
 	}
 
+	Vector2 VkRHIDriver::GetRenderSize() const
+	{
+		if (!m_SwapchainCtx)
+			return {0.f, 0.f};
+
+		VkExtent2D extent = m_SwapchainCtx->GetExtent();
+
+#if ENV_EDITOR
+		if (m_OverlayCallback)
+			extent = m_ViewportTarget->GetExtent();
+#endif // ENV_EDITOR
+
+		return {static_cast<float>(extent.width), static_cast<float>(extent.height)};
+	}
+
+	TextureHandle VkRHIDriver::CreateTexture(const Image &image)
+	{
+		return m_SpriteRenderer ? m_SpriteRenderer->CreateTexture(image) : TextureHandle::Invalid;
+	}
+
+	void VkRHIDriver::DestroyTexture(TextureHandle texture)
+	{
+		if (m_SpriteRenderer)
+			m_SpriteRenderer->DestroyTexture(texture);
+	}
+
+	void VkRHIDriver::SubmitSprites(const Camera2D &camera, std::span<const SpriteInstance> sprites,
+									std::span<const SpriteBatch> batches)
+	{
+		if (m_SpriteRenderer)
+			m_SpriteRenderer->Submit(camera, sprites, batches);
+	}
+
 	bool VkRHIDriver::RenderFrame()
+	{
+		const bool isRendered = DrawFrame();
+		m_SpriteRenderer->Clear();
+		return isRendered;
+	}
+
+	bool VkRHIDriver::DrawFrame()
 	{
 		if (!m_SwapchainCtx->IsDrawable())
 			return true;
@@ -280,6 +338,9 @@ namespace leth
 			return false;
 		}
 
+		if (!m_SpriteRenderer->Upload(m_CmdBuffer->GetFrameIndex()))
+			return false;
+
 		m_CmdBuffer->Begin();
 
 		constexpr VkClearColorValue clearColor{.float32 = {0.02f, 0.02f, 0.02f, 1.f}};
@@ -316,6 +377,15 @@ namespace leth
 		return true;
 	}
 
+	void VkRHIDriver::DrawScene(VkCommandBuffer cmds, const VkPipelineCtx &pipeline, VkFormat format,
+								const VkExtent2D &extent)
+	{
+		if (!m_SpriteRenderer->IsEmpty())
+			m_SpriteRenderer->Draw(cmds, format, extent);
+		else
+			DrawTriangle(cmds, pipeline, extent);
+	}
+
 	void VkRHIDriver::DrawTriangle(VkCommandBuffer cmds, const VkPipelineCtx &pipeline, const VkExtent2D &extent)
 	{
 		const VkBuffer vertexBuffer = m_VertexBuffer->GetBuffer();
@@ -333,7 +403,7 @@ namespace leth
 
 		TransitionImage(cmds, image.image, UndefinedState, ColorAttachmentState);
 		BeginColorPass(cmds, image.imageView, m_SwapchainCtx->GetExtent(), color);
-		DrawTriangle(cmds, *m_Pipeline, m_SwapchainCtx->GetExtent());
+		DrawScene(cmds, *m_Pipeline, m_SwapchainCtx->GetFormat(), m_SwapchainCtx->GetExtent());
 		vkCmdEndRendering(cmds);
 		TransitionImage(cmds, image.image, ColorAttachmentState, PresentState);
 	}
@@ -356,7 +426,7 @@ namespace leth
 
 		TransitionImage(cmds, m_ViewportTarget->GetImage(), discardedState, ColorAttachmentState);
 		BeginColorPass(cmds, m_ViewportTarget->GetColorView(), m_ViewportTarget->GetExtent(), color);
-		DrawTriangle(cmds, *m_ViewportPipeline, m_ViewportTarget->GetExtent());
+		DrawScene(cmds, *m_ViewportPipeline, VkViewportTarget::ColorFormat, m_ViewportTarget->GetExtent());
 		vkCmdEndRendering(cmds);
 		TransitionImage(cmds, m_ViewportTarget->GetImage(), ColorAttachmentState, sampledState);
 	}

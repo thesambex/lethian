@@ -37,6 +37,14 @@ namespace leth
 		bool Initialize() override;
 		bool RenderFrame() override;
 
+		Vector2 GetRenderSize() const override;
+
+		TextureHandle CreateTexture(const Image &image) override;
+		void DestroyTexture(TextureHandle texture) override;
+
+		void SubmitSprites(const Camera2D &camera, std::span<const SpriteInstance> sprites,
+						   std::span<const SpriteBatch> batches) override;
+
 #if ENV_EDITOR
 		using OverlayCallback = std::function<void(VkCommandBuffer)>;
 
@@ -57,8 +65,11 @@ namespace leth
 		bool CreateSurface();
 
 		bool CreateSceneResources();
+		bool DrawFrame();
 
 		void RecordScene(const VkClearColorValue &color);
+		void DrawScene(VkCommandBuffer cmds, const class VkPipelineCtx &pipeline, VkFormat format,
+					   const VkExtent2D &extent);
 		void DrawTriangle(VkCommandBuffer cmds, const class VkPipelineCtx &pipeline, const VkExtent2D &extent);
 
 #if ENV_EDITOR
@@ -82,6 +93,7 @@ namespace leth
 		class VkCmdBufferCtx *m_CmdBuffer = nullptr;
 		class VkPipelineCtx *m_Pipeline = nullptr;
 		class VkBufferCtx *m_VertexBuffer = nullptr;
+		class VkSpriteRenderer *m_SpriteRenderer = nullptr;
 
 #if ENV_EDITOR
 		class VkViewportTarget *m_ViewportTarget = nullptr;

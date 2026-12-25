@@ -44,6 +44,11 @@ namespace leth
 			return m_FrameResources[m_FrameIndex];
 		}
 
+		[[nodiscard]] std::uint32_t GetFrameIndex() const
+		{
+			return m_FrameIndex;
+		}
+
 	private:
 		[[nodiscard]] bool CreatePool();
 		[[nodiscard]] bool CreateResources();
