@@ -17,4 +17,5 @@ target_include_directories(ToeGame
 target_link_libraries(ToeGame
     PRIVATE
     leth-core
-    leth-windows)
+    leth-windows
+    leth-vulkan)

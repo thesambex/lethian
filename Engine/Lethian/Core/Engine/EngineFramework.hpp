@@ -37,7 +37,7 @@ namespace leth
 	{
 	public:
 		AEngineFramework(const GameMeta &meta);
-		virtual ~AEngineFramework() = default;
+		virtual ~AEngineFramework();
 
 		[[nodiscard]] bool Initialize();
 		[[nodiscard]] int Run();
@@ -49,6 +49,7 @@ namespace leth
 
 	protected:
 		std::unique_ptr<class ADisplay> display;
+		std::unique_ptr<class ARHIDriver> rhi;
 
 	private:
 		bool m_IsInitialized = false, m_IsRunning = false;

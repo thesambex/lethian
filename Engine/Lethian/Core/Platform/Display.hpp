@@ -20,7 +20,11 @@ namespace leth
 	class ADisplay
 	{
 	public:
+		ADisplay() = default;
 		virtual ~ADisplay() = default;
+
+		ADisplay(const ADisplay &) = delete;
+		ADisplay &operator=(const ADisplay &) = delete;
 
 		[[nodiscard]] virtual bool Initialize() = 0;
 		[[nodiscard]] virtual bool PoolEvents() = 0;

@@ -44,6 +44,14 @@ set(UTILS_SRC
 
 source_group("Core/Utils" FILES ${UTILS_SRC})
 
+set(RHI_SRC
+    RHI/Device.hpp
+    RHI/RHIDriver.hpp
+    RHI/RHIDriver.cpp
+	RHI/Swapchain.hpp)
+
+source_group("Core/RHI" FILES ${RHI_SRC})
+
 if(ENABLE_DLL)
     add_library(leth-core
         SHARED
@@ -51,7 +59,8 @@ if(ENABLE_DLL)
         ${CORE_SRC}
         ${PLATFORM_SRC}
         ${ENGINE_SRC}
-        ${UTILS_SRC})
+        ${UTILS_SRC}
+        ${RHI_SRC})
 
     target_compile_definitions(leth-core
         PUBLIC ENABLE_DLL
@@ -63,7 +72,8 @@ else()
         ${CORE_SRC}
         ${PLATFORM_SRC}
         ${ENGINE_SRC}
-        ${UTILS_SRC})
+        ${UTILS_SRC}
+        ${RHI_SRC})
 endif()
 
 target_include_directories(leth-core
@@ -78,5 +88,5 @@ target_link_directories(leth-core
 target_link_libraries(leth-core
     PRIVATE
     liblz4
-	PUBLIC
+    PUBLIC
     spdlog::spdlog)

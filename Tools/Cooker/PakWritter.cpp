@@ -25,23 +25,25 @@ void PakWritter::AddFile(const std::filesystem::path &inputPath, const std::file
 
 	std::vector<char> data(std::istreambuf_iterator<char>(file), {});
 
+	const std::size_t uncompressedSize = data.size();
+
 	int compressedSize = 0;
 	auto payload = Compress(data, compressedSize);
 	std::uint32_t compressionMethod = 1;
 
 	// LZ4 can expand incompressible data (common for already-compressed binary
 	// assets) and tiny files: store the bytes raw in that case.
-	if (compressedSize <= 0 || static_cast<std::size_t>(compressedSize) >= data.size())
+	if (compressedSize <= 0 || static_cast<std::size_t>(compressedSize) >= uncompressedSize)
 	{
-		payload = data;
-		compressedSize = static_cast<int>(data.size());
+		payload = std::move(data);
+		compressedSize = static_cast<int>(uncompressedSize);
 		compressionMethod = 0;
 	}
 
 	const std::string storedPath = PathToUtf8(path);
 
 	leth::PakEntry entry{.offset = m_DataOffset,
-						 .uncompressedSize = data.size(),
+						 .uncompressedSize = uncompressedSize,
 						 .compressionMethod = compressionMethod,
 						 .pathLength = static_cast<std::uint32_t>(storedPath.size())};
 
@@ -51,7 +53,7 @@ void PakWritter::AddFile(const std::filesystem::path &inputPath, const std::file
 	m_DataOffset += static_cast<std::uint64_t>(payload.size());
 	m_Files.emplace_back(std::move(payload));
 
-	std::cout << storedPath << ": " << data.size() << " -> " << entry.compressedSize << " bytes ("
+	std::cout << storedPath << ": " << uncompressedSize << " -> " << entry.compressedSize << " bytes ("
 			  << (compressionMethod == 0 ? "stored" : "lz4") << ")\n";
 }
 
