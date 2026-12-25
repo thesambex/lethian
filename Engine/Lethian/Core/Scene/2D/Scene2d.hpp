@@ -16,8 +16,10 @@
 namespace leth
 {
 	class ARHIDriver;
+	class InputEvents;
 	class Physics2D;
 	class Renderer2D;
+	class ScriptRuntime;
 	class VirtualFileSystem;
 
 	struct LETH_CORE_API Contact2D
@@ -35,7 +37,7 @@ namespace leth
 	class LETH_CORE_API Scene2D
 	{
 	public:
-		Scene2D(const VirtualFileSystem &vfs, ARHIDriver &rhi);
+		Scene2D(const VirtualFileSystem &vfs, ARHIDriver &rhi, const InputEvents &input);
 		~Scene2D();
 
 		Scene2D(const Scene2D &) = delete;
@@ -49,6 +51,7 @@ namespace leth
 
 		[[nodiscard]] std::optional<Texture2D> LoadTexture(std::string_view path);
 		[[nodiscard]] bool AddTileMap(entt::entity entity, std::string_view path, int layer = 0);
+		[[nodiscard]] bool AddScript(entt::entity entity, std::string_view path);
 
 		void SetGravity(Vector2 gravity);
 		void ChangeScene(std::string path);
@@ -56,6 +59,8 @@ namespace leth
 
 		[[nodiscard]] const std::vector<Contact2D> &GetContacts() const;
 		[[nodiscard]] const std::vector<Trigger2D> &GetTriggers() const;
+
+		[[nodiscard]] const std::string &GetScriptError() const;
 
 		[[nodiscard]] entt::registry &GetRegistry()
 		{
@@ -80,5 +85,6 @@ namespace leth
 
 		Camera2D m_Camera{};
 		std::optional<std::string> m_NextScene;
+		std::unique_ptr<ScriptRuntime> m_Scripts;
 	};
 } // namespace leth

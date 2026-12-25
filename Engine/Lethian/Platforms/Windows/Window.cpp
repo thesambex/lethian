@@ -1,7 +1,11 @@
 #include <Lethian/Core/Utils/Logger.hpp>
+#include <Lethian/Core/Platform/Input.hpp>
 
 #include <filesystem>
 
+#include <windowsx.h>
+
+#include "Keyboard.hpp"
 #include "WindowCallback.hpp"
 #include "Window.hpp"
 
@@ -11,6 +15,9 @@ namespace leth
 
 	constexpr UINT_PTR SizeMoveTimerId = 1;
 	constexpr UINT SizeMoveTimerIntervalMs = 16;
+
+	constexpr InputDevice KeyboardDevice{InputDeviceType::Keyboard};
+	constexpr InputDevice MouseDevice{InputDeviceType::Mouse};
 
 	Window::Window(const std::string_view &title, const int &width, const int &height) : m_Title(title)
 	{
@@ -43,8 +50,8 @@ namespace leth
 			return false;
 		}
 
-		m_Window = CreateWindowEx(0, _className, "", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
-								  width, height, nullptr, nullptr, hInstance, this);
+		m_Window = CreateWindowEx(0, _className, "", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width, height,
+								  nullptr, nullptr, hInstance, this);
 
 		if (!m_Window)
 		{
@@ -75,6 +82,9 @@ namespace leth
 		if (m_MessageHook && m_MessageHook(hwnd, msg, wParam, lParam))
 			return TRUE;
 #endif // ENV_EDITOR
+
+		if (inputEvents)
+			HandleInput(hwnd, msg, wParam, lParam);
 
 		switch (msg)
 		{
@@ -122,6 +132,106 @@ namespace leth
 		}
 
 		return DefWindowProc(hwnd, msg, wParam, lParam);
+	}
+
+	void Window::HandleInput(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
+	{
+		const auto dispatchKey = [&](Key key, bool isPressed) {
+			inputEvents->Dispatch(KeyboardDevice, ButtonEvent{.button = key, .isPressed = isPressed});
+		};
+
+		const auto pressMouse = [&](MouseButton button) {
+			if (GetCapture() != hwnd)
+				SetCapture(hwnd);
+			inputEvents->Dispatch(MouseDevice, ButtonEvent{.button = button, .isPressed = true});
+		};
+
+		const auto releaseMouse = [&](MouseButton button) {
+			inputEvents->Dispatch(MouseDevice, ButtonEvent{.button = button, .isPressed = false});
+
+			constexpr WORD anyButton = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON | MK_XBUTTON1 | MK_XBUTTON2;
+			if ((GET_KEYSTATE_WPARAM(wParam) & anyButton) == 0 && GetCapture() == hwnd)
+				ReleaseCapture();
+		};
+
+		const auto getXButton = [&] {
+			return GET_XBUTTON_WPARAM(wParam) == XBUTTON1 ? MouseButton::Back : MouseButton::Forward;
+		};
+
+		switch (msg)
+		{
+		case WM_KEYDOWN:
+		case WM_SYSKEYDOWN:
+		case WM_KEYUP:
+		case WM_SYSKEYUP: {
+			if (IsAltGrControl(hwnd, wParam, lParam))
+				break;
+
+			const bool isPressed = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
+
+			if (wParam == VK_SHIFT && !isPressed)
+			{
+				dispatchKey(Key::LeftShift, false);
+				dispatchKey(Key::RightShift, false);
+				break;
+			}
+
+			if (const Key key = TranslateKey(wParam, lParam); key != Key::Unknown)
+				dispatchKey(key, isPressed);
+			break;
+		}
+
+		case WM_LBUTTONDOWN:
+			pressMouse(MouseButton::Left);
+			break;
+		case WM_LBUTTONUP:
+			releaseMouse(MouseButton::Left);
+			break;
+		case WM_RBUTTONDOWN:
+			pressMouse(MouseButton::Right);
+			break;
+		case WM_RBUTTONUP:
+			releaseMouse(MouseButton::Right);
+			break;
+		case WM_MBUTTONDOWN:
+			pressMouse(MouseButton::Middle);
+			break;
+		case WM_MBUTTONUP:
+			releaseMouse(MouseButton::Middle);
+			break;
+		case WM_XBUTTONDOWN:
+			pressMouse(getXButton());
+			break;
+		case WM_XBUTTONUP:
+			releaseMouse(getXButton());
+			break;
+
+		case WM_MOUSEMOVE:
+			inputEvents->Dispatch(MouseDevice, MouseMoveEvent{.position = {static_cast<float>(GET_X_LPARAM(lParam)),
+																		   static_cast<float>(GET_Y_LPARAM(lParam))}});
+			break;
+
+		case WM_MOUSEWHEEL:
+		case WM_MOUSEHWHEEL: {
+			const float steps = static_cast<float>(GET_WHEEL_DELTA_WPARAM(wParam)) / WHEEL_DELTA;
+			inputEvents->Dispatch(MouseDevice, MouseWheelEvent{.delta = msg == WM_MOUSEWHEEL ? Vector2{0.f, steps}
+																							 : Vector2{steps, 0.f}});
+			break;
+		}
+
+		case WM_CAPTURECHANGED:
+			if (reinterpret_cast<HWND>(lParam) != hwnd)
+				inputEvents->ReleaseAll(MouseDevice);
+			break;
+
+		case WM_KILLFOCUS:
+			inputEvents->ReleaseAll(KeyboardDevice);
+			inputEvents->ReleaseAll(MouseDevice);
+			break;
+
+		default:
+			break;
+		}
 	}
 
 	bool Window::PoolEvents()

@@ -37,6 +37,9 @@ namespace leth
 #endif // ENV_EDITOR
 
 	private:
+		void HandleInput(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+	private:
 		std::string m_Title;
 
 #if ENV_EDITOR

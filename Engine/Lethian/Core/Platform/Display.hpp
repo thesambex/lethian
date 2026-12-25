@@ -7,6 +7,8 @@
 
 namespace leth
 {
+	class InputEvents;
+
 	enum class NativeWindowType
 	{
 		Win32,
@@ -53,8 +55,14 @@ namespace leth
 			frameCallback = std::move(callback);
 		}
 
+		void SetInputEvents(InputEvents *events)
+		{
+			inputEvents = events;
+		}
+
 	protected:
 		std::function<void()> frameCallback;
+		InputEvents *inputEvents = nullptr;
 
 		int width = 0, height = 0;
 

@@ -4,6 +4,8 @@ set(WINDOWS_SRC
     Window.cpp
     WindowCallback.hpp
     WindowCallback.cpp
+    Keyboard.hpp
+    Keyboard.cpp
     WindowsStorage.hpp
     WindowsStorage.cpp)
 

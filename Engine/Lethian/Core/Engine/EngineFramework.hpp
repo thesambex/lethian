@@ -2,9 +2,11 @@
 
 #include <string>
 #include <memory>
+#include <vector>
 
 #include "../CoreApi.hpp"
 #include "../Filesystem/VirtualFileSystem.hpp"
+#include "../Platform/Input.hpp"
 
 namespace leth
 {
@@ -51,6 +53,8 @@ namespace leth
 
 	protected:
 		VirtualFileSystem vfs;
+		InputEvents input;
+		std::vector<std::unique_ptr<IInputSource>> inputSources;
 		std::unique_ptr<class ADisplay> display;
 		std::unique_ptr<class ARHIDriver> rhi;
 

@@ -22,6 +22,8 @@ namespace leth
 			return false;
 		}
 
+		display->SetInputEvents(&input);
+
 		if (!display->Initialize())
 			return false;
 
@@ -47,6 +49,11 @@ namespace leth
 	{
 		if (!m_IsRunning)
 			return;
+
+		for (const auto &source : inputSources)
+			source->Poll(input);
+
+		input.BeginFrame();
 
 		OnUpdate();
 

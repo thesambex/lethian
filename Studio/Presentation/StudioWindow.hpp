@@ -6,6 +6,8 @@
 #include <imgui.h>
 #include <vulkan/vulkan.h>
 
+#include <Lethian/Core/Platform/Input.hpp>
+
 #include "AssetPanel.hpp"
 
 namespace leth
@@ -22,7 +24,7 @@ class StudioWindow
 {
 public:
 	StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vfs,
-				 ProjectSession &session);
+				 const leth::InputEvents &input, ProjectSession &session);
 	~StudioWindow();
 
 	StudioWindow(const StudioWindow &) = delete;
@@ -35,6 +37,7 @@ private:
 	void UpdateProject();
 	void ShowProject();
 
+	void ForwardInput();
 	void TogglePlay();
 	void ResetGame();
 
@@ -49,6 +52,8 @@ private:
 	leth::Window &m_Window;
 	leth::VkRHIDriver &m_Rhi;
 	const leth::VirtualFileSystem &m_Vfs;
+	const leth::InputEvents &m_Input;
+	leth::InputEvents m_GameInput;
 
 	ProjectSession &m_Session;
 	AssetPanel m_AssetPanel;
@@ -59,7 +64,11 @@ private:
 	bool m_IsOpenRequested = false;
 	bool m_IsPlayRequested = false;
 	bool m_IsPlaying = false;
+	bool m_IsViewportFocused = false;
+	bool m_IsViewportHovered = false;
+	bool m_IsFocusRequested = false;
 
+	ImVec2 m_ViewportOrigin{0.f, 0.f};
 	std::uint32_t m_ViewportWidth = 0;
 	std::uint32_t m_ViewportHeight = 0;
 	VkDescriptorSet m_ViewportTexture = VK_NULL_HANDLE;

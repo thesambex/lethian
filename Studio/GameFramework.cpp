@@ -21,7 +21,7 @@ GameFramework::GameFramework(const leth::GameMeta &meta, const std::optional<std
 	auto window = std::make_unique<leth::Window>("Lethian Studio");
 	auto driver = std::make_unique<leth::VkRHIDriver>(window.get(), vfs, leth::VkRHIMode::Editor);
 
-	m_MainWindow = std::make_unique<StudioWindow>(*window, *driver, vfs, *m_Session);
+	m_MainWindow = std::make_unique<StudioWindow>(*window, *driver, vfs, input, *m_Session);
 
 	display = std::move(window);
 	rhi = std::move(driver);

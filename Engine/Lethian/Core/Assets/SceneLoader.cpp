@@ -107,7 +107,7 @@ namespace
 
 	void ReadEntity(leth::Scene2D &scene, const Json &json)
 	{
-		CheckKeys(json, {"name", "position", "rotation", "tilemap", "sprite", "body", "collider", "changeScene"});
+		CheckKeys(json, {"name", "position", "rotation", "tilemap", "sprite", "body", "collider", "changeScene", "script"});
 
 		entt::registry &registry = scene.GetRegistry();
 		const entt::entity entity =
@@ -149,6 +149,14 @@ namespace
 				throw std::runtime_error("\"changeScene\" requires a collider with \"trigger\": true");
 			registry.emplace<leth::SceneTrigger2D>(entity, json.at("changeScene").get<std::string>());
 		}
+
+		if (json.contains("script"))
+		{
+			const auto script = json.at("script").get<std::string>();
+			if (!scene.AddScript(entity, script))
+				throw std::runtime_error(scene.GetScriptError().empty() ? "failed to load the script " + script
+																		: scene.GetScriptError());
+		}
 	}
 
 	void ReadScene(leth::Scene2D &scene, const Json &json)
@@ -189,7 +197,7 @@ namespace
 
 namespace leth
 {
-	std::unique_ptr<Scene2D> SceneLoader::Load(const VirtualFileSystem &vfs, ARHIDriver &rhi, std::string_view path,
+	std::unique_ptr<Scene2D> SceneLoader::Load(const VirtualFileSystem &vfs, ARHIDriver &rhi, const InputEvents &input, std::string_view path,
 											   std::string &error)
 	{
 		try
@@ -198,7 +206,7 @@ namespace leth
 			if (!file)
 				throw std::runtime_error("the file was not found");
 
-			auto scene = std::make_unique<Scene2D>(vfs, rhi);
+			auto scene = std::make_unique<Scene2D>(vfs, rhi, input);
 			ReadScene(*scene, Json::parse(file->GetText()));
 
 			LETH_CORE_INFO("[Scene] Loaded {}.", path);

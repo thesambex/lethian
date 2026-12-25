@@ -11,12 +11,13 @@
 namespace leth
 {
 	class ARHIDriver;
+	class InputEvents;
 	class VirtualFileSystem;
 
 	class LETH_CORE_API GameInstance
 	{
 	public:
-		GameInstance(const VirtualFileSystem &vfs, ARHIDriver &rhi, const std::string &startScene);
+		GameInstance(const VirtualFileSystem &vfs, ARHIDriver &rhi, const InputEvents &input, const std::string &startScene);
 		~GameInstance();
 
 		GameInstance(const GameInstance &) = delete;
@@ -53,6 +54,7 @@ namespace leth
 	private:
 		const VirtualFileSystem &m_Vfs;
 		ARHIDriver &m_Rhi;
+		const InputEvents &m_Input;
 
 		Renderer2D m_Renderer;
 		std::unique_ptr<Scene2D> m_Scene;
@@ -60,6 +62,7 @@ namespace leth
 		std::string m_ScenePath;
 		std::string m_Error;
 		std::optional<std::string> m_NextScene;
+
 		double m_ElapsedTime = 0.0;
 	};
 } // namespace leth

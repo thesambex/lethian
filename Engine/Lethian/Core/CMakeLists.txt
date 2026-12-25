@@ -26,6 +26,25 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(box2d)
 
+FetchContent_Declare(
+    sol2
+    GIT_REPOSITORY https://github.com/ThePhD/sol2.git
+    GIT_TAG v3.3.0
+)
+FetchContent_MakeAvailable(sol2)
+
+FetchContent_Declare(
+    lua
+    URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
+    URL_HASH SHA256=4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae
+)
+FetchContent_MakeAvailable(lua)
+
+file(GLOB LUA_SRC "${lua_SOURCE_DIR}/src/*.c")
+list(REMOVE_ITEM LUA_SRC "${lua_SOURCE_DIR}/src/lua.c" "${lua_SOURCE_DIR}/src/luac.c")
+add_library(lua STATIC ${LUA_SRC})
+target_include_directories(lua SYSTEM PUBLIC "${lua_SOURCE_DIR}/src")
+
 set(CORE_SRC
     CoreApi.hpp
     Defines.hpp)
@@ -60,9 +79,21 @@ set(ENGINE_SRC
 source_group("Core/Engine" FILES ${ENGINE_SRC})
 
 set(PLATFORM_SRC
-    Platform/Display.hpp)
+    Platform/Display.hpp
+    Platform/Input.hpp
+    Platform/Input.cpp)
 
 source_group("Core/Platform" FILES ${PLATFORM_SRC})
+
+set(SCRIPT_SRC
+    Script/ScriptRuntime.hpp
+    Script/ScriptRuntime.cpp)
+
+source_group("Core/Script" FILES ${SCRIPT_SRC})
+
+if (MSVC)
+    set_source_files_properties(Script/ScriptRuntime.cpp PROPERTIES COMPILE_OPTIONS /bigobj)
+endif ()
 
 set(UTILS_SRC
     Utils/Logger.hpp
@@ -73,7 +104,8 @@ set(UTILS_SRC
 source_group("Core/Utils" FILES ${UTILS_SRC})
 
 set(MATH_SRC
-    Math/Vector2.hpp)
+    Math/Vector2.hpp
+    Math/Vector3.hpp)
 
 source_group("Core/Math" FILES ${MATH_SRC})
 
@@ -123,6 +155,7 @@ if(ENABLE_DLL)
         ${ASSET_SRC}
         ${CORE_SRC}
         ${PLATFORM_SRC}
+        ${SCRIPT_SRC}
         ${ENGINE_SRC}
         ${UTILS_SRC}
         ${RHI_SRC}
@@ -139,6 +172,7 @@ else()
         ${ASSET_SRC}
         ${CORE_SRC}
         ${PLATFORM_SRC}
+        ${SCRIPT_SRC}
         ${ENGINE_SRC}
         ${UTILS_SRC}
         ${RHI_SRC}
@@ -153,4 +187,14 @@ target_include_directories(leth-core
 
 target_link_libraries(leth-core
     PUBLIC spdlog::spdlog EnTT::EnTT
-    PRIVATE liblz4 nlohmann_json::nlohmann_json box2d)
+    PRIVATE liblz4 nlohmann_json::nlohmann_json box2d sol2 lua)
+
+target_precompile_headers(leth-core
+    PRIVATE
+    CoreApi.hpp
+    Defines.hpp
+    Utils/Logger.hpp
+    <memory>
+    <string_view>
+    <vector>
+)

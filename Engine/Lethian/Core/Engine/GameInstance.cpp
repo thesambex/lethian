@@ -12,8 +12,9 @@ namespace
 
 namespace leth
 {
-	GameInstance::GameInstance(const VirtualFileSystem &vfs, ARHIDriver &rhi, const std::string &startScene)
-		: m_Vfs(vfs), m_Rhi(rhi), m_Renderer(rhi)
+	GameInstance::GameInstance(const VirtualFileSystem &vfs, ARHIDriver &rhi, const InputEvents &input,
+							   const std::string &startScene)
+		: m_Vfs(vfs), m_Rhi(rhi), m_Input(input), m_Renderer(rhi)
 	{
 		if (startScene.empty())
 			m_Error = "Game.json has no \"scene\".";
@@ -31,6 +32,9 @@ namespace leth
 		if (m_Scene)
 		{
 			m_Scene->Update(deltaTime);
+			if (!m_Scene->GetScriptError().empty())
+				m_Error = m_Scene->GetScriptError();
+
 			if (auto next = m_Scene->TakeNextScene())
 				m_NextScene = std::move(next);
 		}
@@ -54,7 +58,7 @@ namespace leth
 	{
 		m_Error.clear();
 
-		auto scene = SceneLoader::Load(m_Vfs, m_Rhi, path, m_Error);
+		auto scene = SceneLoader::Load(m_Vfs, m_Rhi, m_Input, path, m_Error);
 		if (!scene)
 			return;
 

@@ -9,6 +9,7 @@
 namespace leth
 {
 	class ARHIDriver;
+	class InputEvents;
 	class Scene2D;
 	class VirtualFileSystem;
 
@@ -16,6 +17,7 @@ namespace leth
 	{
 	public:
 		[[nodiscard]] static std::unique_ptr<Scene2D> Load(const VirtualFileSystem &vfs, ARHIDriver &rhi,
-														   std::string_view path, std::string &error);
+														   const InputEvents &input, std::string_view path,
+														   std::string &error);
 	};
 } // namespace leth

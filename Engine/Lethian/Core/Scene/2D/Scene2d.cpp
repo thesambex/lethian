@@ -10,6 +10,7 @@
 #include "../../Assets/TiledLoader.hpp"
 #include "../../Filesystem/VirtualFileSystem.hpp"
 #include "../../RHI/RHIDriver.hpp"
+#include "../../Script/ScriptRuntime.hpp"
 #include "../../Utils/Logger.hpp"
 #include "Physics2D.hpp"
 #include "Renderer2D.hpp"
@@ -41,8 +42,9 @@ namespace
 
 namespace leth
 {
-	Scene2D::Scene2D(const VirtualFileSystem &vfs, ARHIDriver &rhi)
-		: m_Vfs(vfs), m_Rhi(rhi), m_Physics(std::make_unique<Physics2D>(m_Registry))
+	Scene2D::Scene2D(const VirtualFileSystem &vfs, ARHIDriver &rhi, const InputEvents &input)
+		: m_Vfs(vfs), m_Rhi(rhi), m_Physics(std::make_unique<Physics2D>(m_Registry)),
+		  m_Scripts(std::make_unique<ScriptRuntime>(m_Registry, m_Camera, input))
 	{
 	}
 
@@ -54,6 +56,7 @@ namespace leth
 
 	void Scene2D::Update(float deltaTime)
 	{
+		m_Scripts->Update(deltaTime);
 		m_Physics->Update(deltaTime);
 
 		for (const Trigger2D &event : m_Physics->GetTriggers())
@@ -205,6 +208,23 @@ namespace leth
 
 		m_Registry.emplace<TileMap2D>(entity, std::make_shared<const TileMap>(std::move(*map)), *texture, layer);
 		return true;
+	}
+
+	bool Scene2D::AddScript(entt::entity entity, std::string_view path)
+	{
+		const auto file = m_Vfs.Read(path);
+		if (!file)
+		{
+			LETH_CORE_ERROR("[Scene] Failed to load the script: {}", path);
+			return false;
+		}
+
+		return m_Scripts->Add(entity, path, file->GetText());
+	}
+
+	const std::string &Scene2D::GetScriptError() const
+	{
+		return m_Scripts->GetError();
 	}
 
 	void Scene2D::SetGravity(Vector2 gravity)

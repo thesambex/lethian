@@ -38,8 +38,8 @@ static int CreateVkSurface(ImGuiViewport *viewport, ImU64 instance, const void *
 }
 
 StudioWindow::StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vfs,
-						   ProjectSession &session)
-	: m_Window(window), m_Rhi(rhi), m_Vfs(vfs), m_Session(session), m_AssetPanel(rhi, vfs)
+						   const leth::InputEvents &input, ProjectSession &session)
+	: m_Window(window), m_Rhi(rhi), m_Vfs(vfs), m_Input(input), m_Session(session), m_AssetPanel(rhi, vfs)
 {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -123,6 +123,7 @@ void StudioWindow::Present()
 		return;
 
 	UpdateProject();
+	ForwardInput();
 
 	if (m_Game && m_IsPlaying)
 		m_Game->Update(ImGui::GetIO().DeltaTime);
@@ -175,6 +176,7 @@ void StudioWindow::UpdateProject()
 
 	ResetGame();
 	m_IsPlaying = isPlayRequested && m_Game->GetScene();
+	m_IsFocusRequested = m_IsPlaying;
 }
 
 void StudioWindow::ShowProject()
@@ -223,6 +225,44 @@ void StudioWindow::DrawMenuBar()
 	ImGui::EndMainMenuBar();
 }
 
+void StudioWindow::ForwardInput()
+{
+	const bool isActive = m_IsPlaying && m_IsViewportFocused;
+
+	if (!isActive)
+	{
+		m_GameInput.ReleaseAll({leth::InputDeviceType::Keyboard});
+		m_GameInput.ReleaseAll({leth::InputDeviceType::Mouse});
+	}
+
+	for (const leth::InputEvent &event : m_Input.GetEvents())
+	{
+		leth::InputEventData data = event.data;
+
+		if (event.device.type == leth::InputDeviceType::Keyboard && !isActive)
+			continue;
+
+		if (event.device.type == leth::InputDeviceType::Mouse)
+		{
+			const auto *button = std::get_if<leth::ButtonEvent>(&data);
+			const bool isPress = button && button->isPressed;
+			const bool isWheel = std::holds_alternative<leth::MouseWheelEvent>(data);
+			if (!isActive || ((isPress || isWheel) && !m_IsViewportHovered))
+				continue;
+
+			if (auto *move = std::get_if<leth::MouseMoveEvent>(&data))
+			{
+				move->position.x -= m_ViewportOrigin.x;
+				move->position.y -= m_ViewportOrigin.y;
+			}
+		}
+
+		m_GameInput.Dispatch(event.device, data);
+	}
+
+	m_GameInput.BeginFrame();
+}
+
 void StudioWindow::TogglePlay()
 {
 	if (m_IsPlaying)
@@ -239,7 +279,7 @@ void StudioWindow::TogglePlay()
 void StudioWindow::ResetGame()
 {
 	m_Game.reset();
-	m_Game = std::make_unique<leth::GameInstance>(m_Vfs, m_Rhi, leth::GameMetaCtx::Get().meta.startScene);
+	m_Game = std::make_unique<leth::GameInstance>(m_Vfs, m_Rhi, m_GameInput, leth::GameMetaCtx::Get().meta.startScene);
 }
 
 void StudioWindow::DrawToolbar()
@@ -317,9 +357,16 @@ void StudioWindow::DrawDockSpace()
 
 void StudioWindow::DrawViewport()
 {
+	if (std::exchange(m_IsFocusRequested, false))
+		ImGui::SetNextWindowFocus();
+
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
 	const bool isVisible = ImGui::Begin(ViewportTitle, nullptr, ImGuiWindowFlags_NoScrollbar);
 	ImGui::PopStyleVar();
+
+	m_IsViewportFocused = isVisible && ImGui::IsWindowFocused();
+	m_IsViewportHovered = isVisible && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+	m_ViewportOrigin = ImGui::GetCursorScreenPos();
 
 	if (isVisible)
 	{
