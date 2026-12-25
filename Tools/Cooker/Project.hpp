@@ -10,6 +10,7 @@ struct Project
 	int majorVersion = 0;
 	int minorVersion = 0;
 	int versionPatch = 0;
+	std::string startScene;
 
 	std::filesystem::path file;
 	std::filesystem::path dataDir;

@@ -48,7 +48,7 @@ namespace leth
 
 		[[nodiscard]] bool IsEmpty() const
 		{
-			return m_Sprites.empty();
+			return m_Submissions.empty();
 		}
 
 	private:

@@ -36,6 +36,7 @@ private:
 	void ShowProject();
 
 	void TogglePlay();
+	void ResetGame();
 
 	void DrawMenuBar();
 	void DrawToolbar();
@@ -47,6 +48,7 @@ private:
 private:
 	leth::Window &m_Window;
 	leth::VkRHIDriver &m_Rhi;
+	const leth::VirtualFileSystem &m_Vfs;
 
 	ProjectSession &m_Session;
 	AssetPanel m_AssetPanel;
@@ -55,6 +57,8 @@ private:
 	bool m_IsWin32Ready = false;
 	bool m_IsVulkanReady = false;
 	bool m_IsOpenRequested = false;
+	bool m_IsPlayRequested = false;
+	bool m_IsPlaying = false;
 
 	std::uint32_t m_ViewportWidth = 0;
 	std::uint32_t m_ViewportHeight = 0;

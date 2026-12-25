@@ -5,6 +5,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <Lethian/Core/Filesystem/VirtualFileSystem.hpp>
+
 #include "PathUtils.hpp"
 
 namespace
@@ -34,6 +36,14 @@ namespace
 		if (sscanf_s(version.c_str(), "%d.%d.%d%c", &project.majorVersion, &project.minorVersion,
 						&project.versionPatch, &trailing, 1u) != 3)
 			throw std::runtime_error("\"version\" must look like 1.0.0");
+
+		if (json.contains("scene"))
+		{
+			const auto scene = leth::VirtualFileSystem::Normalize(json.at("scene").get<std::string>());
+			if (!scene)
+				throw std::runtime_error("\"scene\" must be a path inside the data folder");
+			project.startScene = *scene;
+		}
 
 		const std::filesystem::path root = path.parent_path();
 		project.file = path;

@@ -14,6 +14,7 @@ namespace leth
 		int minorVersion;
 		int versionPatch;
 		std::string name;
+		std::string startScene;
 	};
 
 	class LETH_CORE_API GameMetaCtx

@@ -39,9 +39,6 @@ namespace leth
 
 	void Renderer2D::End()
 	{
-		if (m_Entries.empty())
-			return;
-
 		std::ranges::stable_sort(m_Entries, {}, [](const Entry &entry) { return std::tuple(entry.layer, entry.texture); });
 
 		m_Sprites.clear();

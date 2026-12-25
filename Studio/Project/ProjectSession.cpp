@@ -33,7 +33,8 @@ bool ProjectSession::Open(const std::filesystem::path &path)
 	leth::GameMetaCtx::Get().meta = {.majorVersion = m_Project->majorVersion,
 									 .minorVersion = m_Project->minorVersion,
 									 .versionPatch = m_Project->versionPatch,
-									 .name = m_Project->name};
+									 .name = m_Project->name,
+									 .startScene = m_Project->startScene};
 
 	MountAssets();
 	Cook();

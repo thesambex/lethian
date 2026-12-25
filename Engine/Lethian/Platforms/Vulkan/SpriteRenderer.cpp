@@ -132,9 +132,6 @@ namespace leth
 	void VkSpriteRenderer::Submit(const Camera2D &camera, std::span<const SpriteInstance> sprites,
 								  std::span<const SpriteBatch> batches)
 	{
-		if (sprites.empty() || batches.empty())
-			return;
-
 		const auto base = static_cast<std::uint32_t>(m_Sprites.size());
 		Submission submission{.camera = camera};
 

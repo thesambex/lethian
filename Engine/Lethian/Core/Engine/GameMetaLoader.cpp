@@ -24,7 +24,8 @@ namespace leth
 			return GameMeta{.majorVersion = version.at(0).get<int>(),
 							.minorVersion = version.at(1).get<int>(),
 							.versionPatch = version.at(2).get<int>(),
-							.name = json.at("name").get<std::string>()};
+							.name = json.at("name").get<std::string>(),
+							.startScene = json.value("scene", std::string())};
 		}
 		catch (const nlohmann::json::exception &error)
 		{

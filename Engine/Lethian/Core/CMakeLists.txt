@@ -17,6 +17,15 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(EnTT)
 
+FetchContent_Declare(
+    box2d
+    GIT_REPOSITORY https://github.com/erincatto/box2d.git
+    GIT_TAG v3.2.0
+    GIT_SHALLOW TRUE
+)
+
+FetchContent_MakeAvailable(box2d)
+
 set(CORE_SRC
     CoreApi.hpp
     Defines.hpp)
@@ -34,7 +43,9 @@ set(ASSET_SRC
     Assets/Dds.hpp
     Assets/Dds.cpp
     Assets/TiledLoader.hpp
-    Assets/TiledLoader.cpp)
+    Assets/TiledLoader.cpp
+    Assets/SceneLoader.hpp
+    Assets/SceneLoader.cpp)
 
 source_group("Core/Assets" FILES ${ASSET_SRC})
 
@@ -71,6 +82,9 @@ set(SCENE_2D
     Scene/2D/Tiles.cpp
     Scene/2D/Scene2d.hpp
     Scene/2D/Scene2d.cpp
+    Scene/2D/Components2D.hpp
+    Scene/2D/Physics2D.hpp
+    Scene/2D/Physics2D.cpp
     Scene/2D/Camera2D.hpp
     Scene/2D/Camera2D.cpp
     Scene/2D/Renderer2D.hpp
@@ -138,5 +152,5 @@ target_include_directories(leth-core
     ${ENGINE_DIR})
 
 target_link_libraries(leth-core
-    PUBLIC spdlog::spdlog
-    PRIVATE liblz4 nlohmann_json::nlohmann_json EnTT::EnTT)
+    PUBLIC spdlog::spdlog EnTT::EnTT
+    PRIVATE liblz4 nlohmann_json::nlohmann_json box2d)

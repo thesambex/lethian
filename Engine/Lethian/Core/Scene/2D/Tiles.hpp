@@ -36,6 +36,7 @@ namespace leth
 		std::uint32_t margin = 0;
 		std::uint32_t spacing = 0;
 		std::string imagePath;
+		std::vector<bool> solidTiles;
 		Image image;
 	};
 
@@ -47,5 +48,6 @@ namespace leth
 		std::uint32_t tileHeight = 0;
 		TileSet tileSet;
 		std::vector<TileLayer> layers;
+		std::vector<bool> solidTiles;
 	};
 } // namespace leth

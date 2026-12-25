@@ -1,7 +1,10 @@
 #include <Lethian/Platforms/Windows/Window.hpp>
 #include <Lethian/Platforms/Vulkan/RHIDriver.hpp>
+#include <Lethian/Core/Engine/EngineFramework.hpp>
 #include <Lethian/Core/Engine/GameInstance.hpp>
 #include <Lethian/Core/Utils/Logger.hpp>
+
+#include <utility>
 
 #include <imgui_internal.h>
 #include <imgui_impl_vulkan.h>
@@ -36,7 +39,7 @@ static int CreateVkSurface(ImGuiViewport *viewport, ImU64 instance, const void *
 
 StudioWindow::StudioWindow(leth::Window &window, leth::VkRHIDriver &rhi, const leth::VirtualFileSystem &vfs,
 						   ProjectSession &session)
-	: m_Window(window), m_Rhi(rhi), m_Session(session), m_AssetPanel(rhi, vfs)
+	: m_Window(window), m_Rhi(rhi), m_Vfs(vfs), m_Session(session), m_AssetPanel(rhi, vfs)
 {
 	IMGUI_CHECKVERSION();
 	ImGui::CreateContext();
@@ -121,7 +124,7 @@ void StudioWindow::Present()
 
 	UpdateProject();
 
-	if (m_Game)
+	if (m_Game && m_IsPlaying)
 		m_Game->Update(ImGui::GetIO().DeltaTime);
 
 	ImGui_ImplVulkan_NewFrame();
@@ -137,6 +140,9 @@ void StudioWindow::Present()
 	if (m_AssetPanel.DrawProperties(PropertiesTitle, m_Session.IsBusy()))
 		m_Session.Cook();
 
+	if (m_Game)
+		m_Game->Draw();
+
 	ImGui::Render();
 }
 
@@ -150,6 +156,7 @@ void StudioWindow::UpdateProject()
 		if (path && m_Session.Open(*path))
 		{
 			m_Game.reset();
+			m_IsPlaying = false;
 			ShowProject();
 		}
 	}
@@ -161,6 +168,13 @@ void StudioWindow::UpdateProject()
 		LETH_LOG_ERROR("[Studio] Failed to reload the project shaders.");
 
 	m_AssetPanel.Refresh(m_Session.GetProject());
+
+	const bool isPlayRequested = std::exchange(m_IsPlayRequested, false);
+	if (m_Session.IsFailed() || m_IsPlaying)
+		return;
+
+	ResetGame();
+	m_IsPlaying = isPlayRequested && m_Game->GetScene();
 }
 
 void StudioWindow::ShowProject()
@@ -211,10 +225,21 @@ void StudioWindow::DrawMenuBar()
 
 void StudioWindow::TogglePlay()
 {
-	if (m_Game)
-		m_Game.reset();
-	else
-		m_Game = std::make_unique<leth::GameInstance>();
+	if (m_IsPlaying)
+	{
+		m_IsPlaying = false;
+		ResetGame();
+		return;
+	}
+
+	m_IsPlayRequested = true;
+	m_Session.Cook();
+}
+
+void StudioWindow::ResetGame()
+{
+	m_Game.reset();
+	m_Game = std::make_unique<leth::GameInstance>(m_Vfs, m_Rhi, leth::GameMetaCtx::Get().meta.startScene);
 }
 
 void StudioWindow::DrawToolbar()
@@ -225,7 +250,7 @@ void StudioWindow::DrawToolbar()
 
 	if (ImGui::BeginViewportSideBar("##Toolbar", ImGui::GetMainViewport(), ImGuiDir_Up, height, flags))
 	{
-		const bool isPlaying = m_Game != nullptr;
+		const bool isPlaying = m_IsPlaying;
 
 		ImGui::SetCursorPosX((ImGui::GetWindowWidth() - PlayButtonWidth) * 0.5f);
 		ImGui::BeginDisabled(!isPlaying && (!m_Session.GetProject() || m_Session.IsBusy()));
@@ -249,10 +274,16 @@ void StudioWindow::DrawToolbar()
 
 		ImGui::SetItemTooltip(isPlaying ? "Stop" : "Play");
 
-		if (m_Game)
+		if (m_Game && m_IsPlaying)
 		{
 			ImGui::SameLine();
-			ImGui::Text("Playing %.1f s", m_Game->GetElapsedTime());
+			ImGui::Text("%s  %.1f s", m_Game->GetScenePath().c_str(), m_Game->GetElapsedTime());
+		}
+
+		if (m_Game && !m_Game->GetError().empty())
+		{
+			ImGui::SameLine();
+			ImGui::TextColored(ErrorColor, "%s", m_Game->GetError().c_str());
 		}
 	}
 

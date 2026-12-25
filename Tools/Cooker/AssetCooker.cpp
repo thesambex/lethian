@@ -185,12 +185,16 @@ namespace
 			const std::string text =
 				nlohmann::json{
 					{"name", m_Project.name},
+					{"scene", m_Project.startScene},
 					{"version", {m_Project.majorVersion, m_Project.minorVersion, m_Project.versionPatch}}}
 					.dump();
 			const auto data = std::as_bytes(std::span(text));
 
 			Hash hash;
 			hash.Add(data);
+
+			if (!m_Project.startScene.empty() && !m_Source.Exists(m_Project.startScene))
+				m_Report.errors.push_back(source + ": the scene was not found: " + m_Project.startScene);
 
 			try
 			{

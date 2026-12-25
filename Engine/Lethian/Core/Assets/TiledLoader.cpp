@@ -15,6 +15,7 @@ namespace
 	constexpr std::uint32_t kFlipVertical = 0x40000000;
 	constexpr std::uint32_t kFlipDiagonal = 0x20000000;
 	constexpr std::uint32_t kFlagsMask = 0xF0000000;
+	constexpr std::string_view kCollisionProperty = "collision";
 
 	std::string ResolvePath(std::string_view file, std::string_view relative)
 	{
@@ -34,6 +35,19 @@ namespace
 		if (!file)
 			throw std::runtime_error("failed to read " + path);
 		return nlohmann::json::parse(file->GetText());
+	}
+
+	bool IsCollidable(const nlohmann::json &json)
+	{
+		if (!json.contains("properties"))
+			return false;
+
+		for (const auto &property : json.at("properties"))
+		{
+			if (property.at("name").get_ref<const std::string &>() == kCollisionProperty)
+				return property.at("value").get<bool>();
+		}
+		return false;
 	}
 
 	leth::TileSet ReadTileSet(const leth::VirtualFileSystem &vfs, const std::string &path)
@@ -60,6 +74,13 @@ namespace
 		if (extent(tileSet.columns, tileSet.tileWidth) > json.at("imagewidth").get<std::uint32_t>() ||
 			extent(rows, tileSet.tileHeight) > json.at("imageheight").get<std::uint32_t>())
 			throw std::runtime_error("tileset does not fit its image");
+
+		tileSet.solidTiles.resize(tileSet.tileCount);
+		if (json.contains("tiles"))
+		{
+			for (const auto &tile : json.at("tiles"))
+				tileSet.solidTiles.at(tile.at("id").get<std::size_t>()) = IsCollidable(tile);
+		}
 
 		return tileSet;
 	}
@@ -128,18 +149,30 @@ namespace
 
 		const auto firstGid = tileSets[0].at("firstgid").get<std::uint32_t>();
 
+		map.solidTiles.resize(static_cast<std::size_t>(map.width) * map.height);
+
 		for (const auto &layer : json.at("layers"))
 		{
-			if (!layer.value("visible", true))
-				continue;
-
 			if (layer.value("type", std::string()) != "tilelayer")
 			{
 				LETH_CORE_WARN("[Tiled] Skipping unsupported layer: {}", layer.value("name", std::string()));
 				continue;
 			}
 
-			map.layers.push_back(ReadLayer(layer, firstGid, map.tileSet.tileCount));
+			leth::TileLayer tiles = ReadLayer(layer, firstGid, map.tileSet.tileCount);
+			if (tiles.width != map.width || tiles.height != map.height)
+				throw std::runtime_error("layer size does not match the map: " + tiles.name);
+
+			const bool isLayerSolid = IsCollidable(layer);
+			for (std::size_t i = 0; i < tiles.tiles.size(); ++i)
+			{
+				const std::uint32_t id = tiles.tiles[i].id;
+				if (id != 0 && (isLayerSolid || map.tileSet.solidTiles[id - 1]))
+					map.solidTiles[i] = true;
+			}
+
+			if (layer.value("visible", true))
+				map.layers.push_back(std::move(tiles));
 		}
 
 		return map;
