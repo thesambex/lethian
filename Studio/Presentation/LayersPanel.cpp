@@ -13,7 +13,7 @@
 
 namespace
 {
-	constexpr int kMaxMapSize = 4096;
+	constexpr int kMaxMapSize = leth::TileMap::MaxSize;
 }
 
 LayersPanel::LayersPanel(SceneDocument &document, Inspector &inspector, TileSetPanel &tileSetPanel)

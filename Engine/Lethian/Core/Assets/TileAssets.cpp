@@ -16,7 +16,6 @@ namespace
 	using Json = nlohmann::json;
 	using OrderedJson = nlohmann::ordered_json;
 
-	constexpr std::uint32_t kMaxMapSize = 4096;
 
 	std::array<std::uint32_t, 2> ReadSize(const Json &json, const char *key)
 	{
@@ -109,8 +108,8 @@ namespace
 		const Json json = Json::parse(text);
 		const auto size = ReadSize(json, "size");
 		const auto tileSize = ReadSize(json, "tileSize");
-		if (size[0] > kMaxMapSize || size[1] > kMaxMapSize)
-			throw std::runtime_error("the map is larger than " + std::to_string(kMaxMapSize) + " tiles");
+		if (size[0] > leth::TileMap::MaxSize || size[1] > leth::TileMap::MaxSize)
+			throw std::runtime_error("the map is larger than " + std::to_string(leth::TileMap::MaxSize) + " tiles");
 
 		leth::TileMap map;
 		map.path = path;

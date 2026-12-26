@@ -59,6 +59,7 @@ private:
 	void Pick(const ViewTransform &view);
 
 	void EditTiles(const ViewTransform &view, bool isHovered);
+	void GrowMap(leth::TileMap &map, Cell first, Cell last, Cell &cell);
 	void PaintLine(leth::TileMap &map, leth::TileLayer *layer, Cell from, Cell to, bool isErasing);
 	void PaintCell(leth::TileMap &map, leth::TileLayer *layer, Cell cell, bool isErasing);
 	void FillRegion(leth::TileMap &map, leth::TileLayer &layer, Cell start);

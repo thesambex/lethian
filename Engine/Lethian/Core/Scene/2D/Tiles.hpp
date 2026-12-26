@@ -76,6 +76,8 @@ namespace leth
 
 	struct LETH_CORE_API TileMap
 	{
+		static constexpr std::uint32_t MaxSize = 4096;
+
 		std::string path;
 		std::uint32_t width = 0;
 		std::uint32_t height = 0;
@@ -89,6 +91,7 @@ namespace leth
 		[[nodiscard]] std::vector<Rect2D> GetColliders() const;
 
 		void AddLayer(std::string name, std::uint32_t tileSet);
-		void Resize(std::uint32_t newWidth, std::uint32_t newHeight);
+		void Resize(std::uint32_t newWidth, std::uint32_t newHeight, std::uint32_t offsetX = 0,
+					std::uint32_t offsetY = 0);
 	};
 } // namespace leth

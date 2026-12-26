@@ -38,13 +38,15 @@ namespace
 
 	template <typename T>
 	std::vector<T> ResizeGrid(const std::vector<T> &source, std::uint32_t width, std::uint32_t height,
-							  std::uint32_t newWidth, std::uint32_t newHeight)
+							  std::uint32_t newWidth, std::uint32_t newHeight, std::uint32_t offsetX,
+							  std::uint32_t offsetY)
 	{
 		std::vector<T> result(static_cast<std::size_t>(newWidth) * newHeight);
-		for (std::uint32_t y = 0; y < std::min(height, newHeight); ++y)
+		for (std::uint32_t y = 0; y < height && y + offsetY < newHeight; ++y)
 		{
-			for (std::uint32_t x = 0; x < std::min(width, newWidth); ++x)
-				result[static_cast<std::size_t>(y) * newWidth + x] = source[static_cast<std::size_t>(y) * width + x];
+			for (std::uint32_t x = 0; x < width && x + offsetX < newWidth; ++x)
+				result[static_cast<std::size_t>(y + offsetY) * newWidth + x + offsetX] =
+					source[static_cast<std::size_t>(y) * width + x];
 		}
 		return result;
 	}
@@ -234,17 +236,18 @@ namespace leth
 		layers.push_back(std::move(layer));
 	}
 
-	void TileMap::Resize(std::uint32_t newWidth, std::uint32_t newHeight)
+	void TileMap::Resize(std::uint32_t newWidth, std::uint32_t newHeight, std::uint32_t offsetX,
+						 std::uint32_t offsetY)
 	{
 		for (TileLayer &layer : layers)
 		{
-			layer.tiles = ResizeGrid(layer.tiles, width, height, newWidth, newHeight);
+			layer.tiles = ResizeGrid(layer.tiles, width, height, newWidth, newHeight, offsetX, offsetY);
 			layer.width = newWidth;
 			layer.height = newHeight;
 		}
 
 		solidTiles.resize(static_cast<std::size_t>(width) * height);
-		solidTiles = ResizeGrid(solidTiles, width, height, newWidth, newHeight);
+		solidTiles = ResizeGrid(solidTiles, width, height, newWidth, newHeight, offsetX, offsetY);
 		width = newWidth;
 		height = newHeight;
 	}

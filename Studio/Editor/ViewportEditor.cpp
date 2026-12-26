@@ -396,8 +396,10 @@ void ViewportEditor::EditTiles(const ViewTransform &view, bool isHovered)
 	const auto &transform = m_Document.GetScene()->GetRegistry().get<leth::Transform2D>(m_Document.GetSelected());
 	const auto tileWidth = static_cast<float>(map->tileWidth);
 	const auto tileHeight = static_cast<float>(map->tileHeight);
-	const Vector2 mouse = view.ToWorld(io.MousePos);
-	const Cell cell{.x = static_cast<int>(std::floor((mouse.x - transform.position.x) / tileWidth)),
+	const ImVec2 cursor(std::clamp(io.MousePos.x, view.origin.x, view.origin.x + view.size.x),
+						std::clamp(io.MousePos.y, view.origin.y, view.origin.y + view.size.y));
+	const Vector2 mouse = view.ToWorld(cursor);
+	Cell cell{.x = static_cast<int>(std::floor((mouse.x - transform.position.x) / tileWidth)),
 					.y = static_cast<int>(std::floor((mouse.y - transform.position.y) / tileHeight))};
 
 	const bool isLeftClicked = isHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
@@ -431,11 +433,25 @@ void ViewportEditor::EditTiles(const ViewTransform &view, bool isHovered)
 		const bool isDown = ImGui::IsMouseDown(ImGuiMouseButton_Left) || ImGui::IsMouseDown(ImGuiMouseButton_Right);
 		if (!isRectangle)
 		{
-			PaintLine(*map, layer, m_StrokeLast, cell, m_IsErasing);
+			if (isHovered && !m_IsErasing)
+			{
+				const int width = layer ? static_cast<int>(brush.width) : 1;
+				const int height = layer ? static_cast<int>(brush.height) : 1;
+				GrowMap(*map, {.x = std::min(m_StrokeLast.x, cell.x), .y = std::min(m_StrokeLast.y, cell.y)},
+						{.x = std::max(m_StrokeLast.x, cell.x) + width - 1,
+						 .y = std::max(m_StrokeLast.y, cell.y) + height - 1},
+						cell);
+			}
+			if (isHovered)
+				PaintLine(*map, layer, m_StrokeLast, cell, m_IsErasing);
 			m_StrokeLast = cell;
 		}
 		else if (!isDown)
 		{
+			if (!m_IsErasing)
+				GrowMap(*map, {.x = std::min(m_StrokeStart.x, cell.x), .y = std::min(m_StrokeStart.y, cell.y)},
+						{.x = std::max(m_StrokeStart.x, cell.x), .y = std::max(m_StrokeStart.y, cell.y)}, cell);
+
 			const int left = std::max(std::min(m_StrokeStart.x, cell.x), 0);
 			const int top = std::max(std::min(m_StrokeStart.y, cell.y), 0);
 			const int right = std::min(std::max(m_StrokeStart.x, cell.x), static_cast<int>(map->width) - 1);
@@ -502,6 +518,42 @@ bool ViewportEditor::PrepareBrush(leth::TileMap &map, leth::TileLayer &layer)
 	layer.tileSet = static_cast<std::uint32_t>(tileSet - map.tileSets.begin());
 	m_Document.MarkChanged();
 	return m_Document.GetScene()->ResolveAssets(m_Document.GetSelected());
+}
+
+void ViewportEditor::GrowMap(leth::TileMap &map, Cell first, Cell last, Cell &cell)
+{
+	const int left = std::max(-first.x, 0);
+	const int top = std::max(-first.y, 0);
+	const int width = std::max(static_cast<int>(map.width), last.x + 1) + left;
+	const int height = std::max(static_cast<int>(map.height), last.y + 1) + top;
+	if (width == static_cast<int>(map.width) && height == static_cast<int>(map.height))
+		return;
+
+	constexpr int maxSize = leth::TileMap::MaxSize;
+	if (width > maxSize || height > maxSize)
+	{
+		m_Hint = "The tilemap reached its maximum size.";
+		return;
+	}
+
+	map.Resize(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), static_cast<std::uint32_t>(left),
+			   static_cast<std::uint32_t>(top));
+
+	for (const auto [entity, transform, tileMap] :
+		 m_Document.GetScene()->GetRegistry().view<leth::Transform2D, const leth::TileMap2D>().each())
+	{
+		if (tileMap.map.get() != &map)
+			continue;
+		transform.position.x -= static_cast<float>(left) * static_cast<float>(map.tileWidth);
+		transform.position.y -= static_cast<float>(top) * static_cast<float>(map.tileHeight);
+	}
+
+	for (Cell *shifted : {&cell, &m_StrokeStart, &m_StrokeLast})
+	{
+		shifted->x += left;
+		shifted->y += top;
+	}
+	m_Document.MarkChanged();
 }
 
 void ViewportEditor::PaintLine(leth::TileMap &map, leth::TileLayer *layer, Cell from, Cell to, bool isErasing)
