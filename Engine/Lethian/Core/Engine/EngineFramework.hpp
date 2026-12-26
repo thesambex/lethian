@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 
+#include "../Config/ConfigProvider.hpp"
 #include "../CoreApi.hpp"
 #include "../Filesystem/VirtualFileSystem.hpp"
 #include "../Platform/Input.hpp"
@@ -40,7 +41,7 @@ namespace leth
 	class LETH_CORE_API AEngineFramework
 	{
 	public:
-		AEngineFramework(const GameMeta &meta);
+		AEngineFramework(const GameMeta &meta, ConfigProvider config);
 		virtual ~AEngineFramework();
 
 		[[nodiscard]] bool Initialize();
@@ -52,6 +53,7 @@ namespace leth
 		virtual void OnUpdate() = 0;
 
 	protected:
+		ConfigProvider config;
 		VirtualFileSystem vfs;
 		InputEvents input;
 		std::vector<std::unique_ptr<IInputSource>> inputSources;

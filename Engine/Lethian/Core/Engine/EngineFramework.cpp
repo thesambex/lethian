@@ -1,3 +1,5 @@
+#include <utility>
+
 #include "../Utils/Logger.hpp"
 #include "../Platform/Display.hpp"
 #include "../RHI/RHIDriver.hpp"
@@ -5,7 +7,7 @@
 
 namespace leth
 {
-	AEngineFramework::AEngineFramework(const GameMeta &meta)
+	AEngineFramework::AEngineFramework(const GameMeta &meta, ConfigProvider config) : config(std::move(config))
 	{
 		GameMetaCtx::Get().meta = meta;
 	}

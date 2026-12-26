@@ -9,7 +9,8 @@
 class GameFramework : public leth::AEngineFramework
 {
 public:
-	GameFramework(const leth::GameMeta &meta, const std::optional<std::filesystem::path> &projectPath);
+	GameFramework(const leth::GameMeta &meta, leth::ConfigProvider provider,
+				  const std::optional<std::filesystem::path> &projectPath);
 	~GameFramework();
 
 protected:

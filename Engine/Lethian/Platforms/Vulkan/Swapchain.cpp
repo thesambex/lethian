@@ -91,7 +91,7 @@ namespace leth
 		const auto &supportDetails = QuerySwapChainSupport(m_DeviceCtx->GetPhysicalDevice(), m_Surface);
 
 		const VkSurfaceFormat2KHR &surfaceFormat = ChooseSwapChainSurfaceFormat(desc, supportDetails.formats);
-		const VkPresentModeKHR &presentMode = ChooseSwapChainPresentMode(supportDetails.presentModes);
+		const VkPresentModeKHR &presentMode = ChooseSwapChainPresentMode(desc, supportDetails.presentModes);
 		const VkExtent2D &extent = ChooseSwapChainExtent(desc, supportDetails.capabilities);
 
 		m_ImageCount = std::max(desc.imageCount, supportDetails.capabilities.surfaceCapabilities.minImageCount);
@@ -289,17 +289,20 @@ namespace leth
 	}
 
 	VkPresentModeKHR VkSwapchainCtx::ChooseSwapChainPresentMode(
-		const std::vector<VkPresentModeKHR> &availablePresentModes) const
+		const SwapchainDesc &desc, const std::vector<VkPresentModeKHR> &availablePresentModes) const
 	{
-		for (const auto &availablePresentMode : availablePresentModes)
+		if (!desc.isVsyncEnabled)
 		{
-			if (availablePresentMode == VK_PRESENT_MODE_FIFO_KHR)
+			for (const VkPresentModeKHR mode : {VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR})
 			{
-				return availablePresentMode;
+				if (std::ranges::find(availablePresentModes, mode) != availablePresentModes.end())
+					return mode;
 			}
+
+			LETH_CORE_WARN("[Vulkan] Vsync cannot be disabled on this device.");
 		}
 
-		return VK_PRESENT_MODE_IMMEDIATE_KHR;
+		return VK_PRESENT_MODE_FIFO_KHR;
 	}
 
 	VkExtent2D VkSwapchainCtx::ChooseSwapChainExtent(const SwapchainDesc &desc,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <Lethian/Core/Config/EngineConfig.hpp>
 #include <Lethian/Core/Defines.hpp>
 #include <Lethian/Core/RHI/RHIDriver.hpp>
 
@@ -38,7 +39,7 @@ namespace leth
 	class LETH_VULKAN_API VkRHIDriver : public ARHIDriver
 	{
 	public:
-		VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs, VkRHIMode mode);
+		VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs, VkRHIMode mode, const GraphicsConfig &config);
 		~VkRHIDriver();
 
 		bool Initialize() override;
@@ -93,6 +94,7 @@ namespace leth
 	private:
 		const VirtualFileSystem &m_Vfs;
 		VkRHIMode m_Mode;
+		GraphicsConfig m_Config;
 
 		bool m_IsValidationLayersEnabled = false;
 		bool m_IsSwapchainDirty = false;

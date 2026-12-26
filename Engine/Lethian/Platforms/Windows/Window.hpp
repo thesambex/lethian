@@ -2,8 +2,8 @@
 
 #include <Windows.h>
 #include <string>
-#include <string_view>
 
+#include <Lethian/Core/Config/EngineConfig.hpp>
 #include <Lethian/Core/Defines.hpp>
 #include <Lethian/Core/Platform/Display.hpp>
 
@@ -14,7 +14,7 @@ namespace leth
 	class LETH_WINDOWS_API Window : public ADisplay
 	{
 	public:
-		explicit Window(const std::string_view &title, const int &width = 1280, const int &height = 720);
+		explicit Window(const WindowConfig &config);
 		~Window();
 
 		bool Initialize() override;
@@ -41,6 +41,8 @@ namespace leth
 
 	private:
 		std::string m_Title;
+		bool m_IsMaximized;
+		bool m_IsFullscreen;
 
 #if ENV_EDITOR
 		MessageHook m_MessageHook;

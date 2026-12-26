@@ -72,6 +72,18 @@ set(ASSET_SRC
 
 source_group("Core/Assets" FILES ${ASSET_SRC})
 
+set(CONFIG_SRC
+    Config/ConfigSource.hpp
+    Config/ConfigSource.cpp
+    Config/FileConfigSource.hpp
+    Config/FileConfigSource.cpp
+    Config/ConfigProvider.hpp
+    Config/ConfigProvider.cpp
+    Config/EngineConfig.hpp
+    Config/EngineConfig.cpp)
+
+source_group("Core/Config" FILES ${CONFIG_SRC})
+
 set(ENGINE_SRC
     Engine/EngineFramework.hpp
     Engine/EngineFramework.cpp
@@ -166,6 +178,7 @@ if(ENABLE_DLL)
         SHARED
         ${ASSET_SRC}
         ${CORE_SRC}
+        ${CONFIG_SRC}
         ${PLATFORM_SRC}
         ${SCRIPT_SRC}
         ${ENGINE_SRC}
@@ -184,6 +197,7 @@ else()
         STATIC
         ${ASSET_SRC}
         ${CORE_SRC}
+        ${CONFIG_SRC}
         ${PLATFORM_SRC}
         ${SCRIPT_SRC}
         ${ENGINE_SRC}

@@ -67,6 +67,15 @@ add_executable(LethianStudio
     ${EDITOR_SRC}
 )
 
+set(GAME_CONFIG ${CMAKE_CURRENT_SOURCE_DIR}/game.config)
+
+add_custom_target(LethianStudioConfig
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${GAME_CONFIG} $<TARGET_FILE_DIR:LethianStudio>/game.config
+    SOURCES ${GAME_CONFIG}
+    VERBATIM)
+
+add_dependencies(LethianStudio LethianStudioConfig)
+
 target_include_directories(LethianStudio
     PRIVATE
     ${ENGINE_DIR})

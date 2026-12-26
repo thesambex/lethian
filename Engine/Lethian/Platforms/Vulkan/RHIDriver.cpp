@@ -109,8 +109,9 @@ namespace leth
 		vkCmdBeginRendering(cmds, &renderingInfo);
 	}
 
-	VkRHIDriver::VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs, VkRHIMode mode)
-		: ARHIDriver(display), m_Vfs(vfs), m_Mode(mode)
+	VkRHIDriver::VkRHIDriver(ADisplay *display, const VirtualFileSystem &vfs, VkRHIMode mode,
+							 const GraphicsConfig &config)
+		: ARHIDriver(display), m_Vfs(vfs), m_Mode(mode), m_Config(config)
 	{
 	}
 
@@ -194,8 +195,8 @@ namespace leth
 		const SwapchainDesc swapchainDesc{
 			.width = static_cast<std::uint32_t>(display->GetWidth()),
 			.height = static_cast<std::uint32_t>(display->GetHeight()),
-			.imageCount = 3,
-			.isVsyncEnabled = true,
+			.imageCount = m_Config.imageCount,
+			.isVsyncEnabled = m_Config.isVsyncEnabled,
 			.isSrgb = m_Mode == VkRHIMode::Game,
 		};
 

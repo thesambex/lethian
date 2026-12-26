@@ -19,10 +19,11 @@ namespace leth
 	constexpr InputDevice KeyboardDevice{InputDeviceType::Keyboard};
 	constexpr InputDevice MouseDevice{InputDeviceType::Mouse};
 
-	Window::Window(const std::string_view &title, const int &width, const int &height) : m_Title(title)
+	Window::Window(const WindowConfig &config)
+		: m_Title(config.title), m_IsMaximized(config.isMaximized), m_IsFullscreen(config.isFullscreen)
 	{
-		this->width = width;
-		this->height = height;
+		width = config.width;
+		height = config.height;
 	}
 
 	Window::~Window()
@@ -50,8 +51,29 @@ namespace leth
 			return false;
 		}
 
-		m_Window = CreateWindowEx(0, _className, "", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, width, height,
-								  nullptr, nullptr, hInstance, this);
+		DWORD style = WS_OVERLAPPEDWINDOW;
+		int x = CW_USEDEFAULT;
+		int y = CW_USEDEFAULT;
+
+		if (m_IsFullscreen)
+		{
+			MONITORINFO monitor{.cbSize = sizeof(MONITORINFO)};
+			if (GetMonitorInfo(MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY), &monitor))
+			{
+				style = WS_POPUP;
+				x = monitor.rcMonitor.left;
+				y = monitor.rcMonitor.top;
+				width = monitor.rcMonitor.right - monitor.rcMonitor.left;
+				height = monitor.rcMonitor.bottom - monitor.rcMonitor.top;
+			}
+			else
+			{
+				LETH_CORE_WARN("[engine] Failed to query the monitor, fullscreen is unavailable.");
+				m_IsFullscreen = false;
+			}
+		}
+
+		m_Window = CreateWindowEx(0, _className, "", style, x, y, width, height, nullptr, nullptr, hInstance, this);
 
 		if (!m_Window)
 		{
@@ -62,7 +84,7 @@ namespace leth
 		const std::u8string title(m_Title.begin(), m_Title.end());
 		SetWindowTextW(m_Window, std::filesystem::path(title).c_str());
 
-		ShowWindow(m_Window, SW_SHOWMAXIMIZED);
+		ShowWindow(m_Window, m_IsMaximized && !m_IsFullscreen ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
 
 		RECT rect{};
 		GetClientRect(m_Window, &rect);
